@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ToonMaker AI – 60FPS Master Studio</title>
+<style>
+:root{
+  --bg:#0b0f19;--panel:#111827;--card:#1e293b;--border:#334155;
+  --accent:#7c3aed;--accent2:#10b981;--danger:#ef4444;--text:#f8fafc;--muted:#94a3b8;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,sans-serif;}
+body{background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Top Bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;background:var(--panel);border-bottom:1px solid var(--border);gap:6px;flex-shrink:0;}
+.brand{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap;}
+.fps-badge{background:#059669;color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:99px;}
+.top-actions{display:flex;gap:5px;overflow-x:auto;}
+.btn{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn-green{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+.btn-red{background:var(--danger);border-color:var(--danger);color:#fff;}
+
+/* Stage */
+.stage-wrap{flex:1;min-height:160px;display:flex;align-items:center;justify-content:center;position:relative;background:#05070d;padding:6px;overflow:hidden;}
+canvas#stage{background:#00B140;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.65);max-width:100%;max-height:100%;touch-action:none;}
+
+/* Playback Bar */
+.stage-controls{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:var(--panel);border-top:1px solid var(--border);border-bottom:1px solid var(--border);gap:8px;flex-shrink:0;}
+.time-txt{font-size:12px;font-family:monospace;color:var(--muted);}
+
+/* Clip Action Bar */
+.clip-bar{display:none;align-items:center;gap:6px;padding:6px 8px;background:#1e1b4b;border-bottom:1px solid #4338ca;overflow-x:auto;flex-shrink:0;}
+.clip-bar.active{display:flex;}
+
+/* Inline Timeline Body-Part Editor */
+#tlBodyBar{display:none;background:#0f172a;border-bottom:1px solid #334155;padding:6px 8px;flex-shrink:0;}
+#tlBodyBar.show{display:block;}
+.tlb-row{display:flex;align-items:center;gap:6px;overflow-x:auto;margin-bottom:5px;}
+.tlb-row:last-child{margin-bottom:0;}
+.tlb-pill{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.tlb-sl{display:flex;align-items:center;gap:4px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:10px;color:#cbd5e1;white-space:nowrap;}
+.tlb-sl input{width:64px;accent-color:#facc15;}
+
+/* CapCut Multi-Layer Timeline */
+.timeline-wrap{height:132px;background:#090d16;overflow:auto;position:relative;padding:6px 8px;flex-shrink:0;}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#facc15;z-index:20;pointer-events:none;}
+.cc-track{display:flex;align-items:center;height:30px;margin-bottom:5px;position:relative;min-width:650px;background:rgba(255,255,255,0.03);border-radius:6px;}
+.cc-lbl{position:sticky;left:0;z-index:10;background:#111827;color:#94a3b8;font-size:9px;font-weight:800;padding:3px 4px;border-radius:4px;width:54px;text-align:center;flex-shrink:0;border:1px solid #334155;}
+.clip{position:absolute;height:26px;border-radius:6px;padding:0 8px;display:flex;align-items:center;font-size:11px;font-weight:700;color:#fff;cursor:pointer;overflow:hidden;white-space:nowrap;user-select:none;border:2px solid transparent;}
+.clip.selected{border-color:#facc15;box-shadow:0 0 10px rgba(250,204,21,0.45);}
+.clip-bg{background:#059669;}
+.clip-text{background:#2563eb;}
+.clip-char{background:#9333ea;}
+
+/* Bottom Tool Bar */
+.bottom-bar{display:flex;align-items:center;justify-content:flex-start;padding:7px 6px;background:var(--panel);border-top:1px solid var(--border);gap:4px;flex-shrink:0;overflow-x:auto;}
+.tool-btn{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--text);font-size:10px;font-weight:700;padding:4px 8px;border-radius:8px;cursor:pointer;min-width:56px;flex-shrink:0;}
+.tool-btn span{font-size:18px;}
+.tool-btn:active{background:var(--card);}
+
+/* Modals & Grids */
+.modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.82);align-items:center;justify-content:center;padding:12px;}
+.modal.open{display:flex;}
+.modal-box{background:var(--panel);color:var(--text);width:100%;max-width:440px;max-height:88dvh;overflow-y:auto;border-radius:16px;padding:15px;border:1px solid var(--border);}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.modal-head h3{font-size:15px;}
+.field{margin-bottom:10px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+.field input,.field select,.field textarea{width:100%;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:13px;}
+.row{display:flex;gap:8px;align-items:center;}
+.cc-tabs{display:flex;gap:6px;margin-bottom:10px;}
+.cc-tab{flex:1;background:var(--card);color:#cbd5e1;border:1px solid var(--border);border-radius:8px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;}
+.cc-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.cc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:52dvh;overflow-y:auto;}
+.cc-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;}
+.cc-card .ic{font-size:26px;line-height:1.1;}
+.cc-card .nm{font-size:10px;color:#e2e8f0;margin-top:4px;font-weight:700;}
+</style>
+<style id="customSiteCss"></style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="brand">
+    <span id="siteTitleText">🎬 ToonMaker AI</span>
+    <span class="fps-badge" id="fpsBadge">60 FPS</span>
+  </div>
+  <div class="top-actions">
+    <select id="templateSel" class="btn" onchange="loadTemplate(this.value)">
+      <option value="green">🟩 Green Screen</option>
+      <option value="dark">⬛ Blank Dark</option>
+      <option value="demo">🔥 Fact Demo</option>
+    </select>
+    <button class="btn" onclick="openModal('siteModal')">⚙️ Site</button>
+    <button class="btn btn-accent" onclick="openModal('pluginModal');tmRenderList()">🧩 Add Tool</button>
+    <button class="btn btn-green" onclick="exportVideo()">📤 Export</button>
+  </div>
+</div>
+
+<!-- Stage -->
+<div class="stage-wrap">
+  <canvas id="stage" width="720" height="1280"></canvas>
+</div>
+
+<!-- Playback Controls -->
+<div class="stage-controls">
+  <div class="row">
+    <button class="btn btn-accent" id="playBtn" onclick="togglePlay()">▶️ Play</button>
+    <button class="btn" onclick="seekTo(0)">⏮️</button>
+    <select id="ratioSel" class="btn" onchange="changeRatio(this.value)">
+      <option value="9:16">9:16</option>
+      <option value="16:9">16:9</option>
+      <option value="1:1">1:1</option>
+    </select>
+  </div>
+  <div class="time-txt"><span id="curTime">0.0</span>s / <span id="totTime">10.0</span>s</div>
+</div>
+
+<!-- Clip Action Bar -->
+<div class="clip-bar" id="clipBar">
+  <button class="btn" onclick="splitSelected()">✂️ Split</button>
+  <button class="btn" onclick="openTrimModal()">↔️ Trim</button>
+  <button class="btn" onclick="duplicateSelected()">📋 Copy</button>
+  <button class="btn" onclick="openEditClip()">✏️ Edit</button>
+  <button class="btn btn-red" onclick="deleteSelected()">🗑️ Delete</button>
+</div>
+
+<!-- Inline Timeline Body-Part Editor (Shows automatically for Full-Body Chars) -->
+<div id="tlBodyBar">
+  <div class="tlb-row">
+    <div class="tlb-sl">✋L <input type="range" id="tlLArm" min="-160" max="160" value="25" oninput="tlRigSlide('lArm',this.value)"></div>
+    <div class="tlb-sl">🤚R <input type="range" id="tlRArm" min="-160" max="160" value="-25" oninput="tlRigSlide('rArm',this.value)"></div>
+    <div class="tlb-sl">🦵L <input type="range" id="tlLLeg" min="-70" max="70" value="10" oninput="tlRigSlide('lLeg',this.value)"></div>
+    <div class="tlb-sl">🦵R <input type="range" id="tlRLeg" min="-70" max="70" value="-10" oninput="tlRigSlide('rLeg',this.value)"></div>
+    <div class="tlb-sl">📏 <input type="range" id="tlSize" min="60" max="240" value="125" oninput="tlRigSize(this.value)"></div>
+  </div>
+  <div class="tlb-row">
+    <button class="tlb-pill" onclick="tlRigAct('manual')">✋ Pose</button>
+    <button class="tlb-pill" onclick="tlRigAct('walk')">🚶 Walk</button>
+    <button class="tlb-pill" onclick="tlRigAct('wave')">👋 Wave</button>
+    <button class="tlb-pill" onclick="tlRigAct('talk')">🗣️ Talk</button>
+    <button class="tlb-pill" onclick="tlRigAct('dance')">🕺 Dance</button>
+    <button class="tlb-pill" onclick="tlRigFace()">😊 Face</button>
+    <button class="tlb-pill" onclick="tlRigFlip()">🔄 Flip</button>
+  </div>
+</div>
+
+<!-- CapCut Multi-Layer Timeline -->
+<div class="timeline-wrap" id="timelineWrap" onclick="timelineClick(event)">
+  <div class="playhead" id="playhead" style="left:62px;"></div>
+</div>
+
+<!-- Bottom Tool Bar -->
+<div class="bottom-bar">
+  <button class="tool-btn" onclick="openModal('ccPresetModal');ccSwitchTab('bg')"><span>🎨</span>Presets</button>
+  <button class="tool-btn" onclick="addTextClip()"><span>🔤</span>Text</button>
+  <button class="tool-btn" onclick="openModal('proVfxModal')"><span>✨</span>VFX</button>
+  <button class="tool-btn" onclick="openModal('ttsModal')"><span>🎙️</span>Hindi TTS</button>
+  <button class="tool-btn" onclick="openModal('proAudioModal')"><span>🔊</span>SFX/BGM</button>
+  <button class="tool-btn" onclick="openModal('proAiModal')"><span>🤖</span>AI Auto</button>
+  <button class="tool-btn" onclick="document.getElementById('imgUpload').click()"><span>📷</span>Photo</button>
+  <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="handlePhotoUpload(event)">
+</div>
+
+<!-- MODAL: All-in-One Presets -->
+<div class="modal" id="ccPresetModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🎨 Presets (Scenes, Chars & Objects)</h3><button class="btn" onclick="closeModal('ccPresetModal')">✕</button></div>
+    <div class="cc-tabs">
+      <button class="cc-tab active" id="ccTabBg" onclick="ccSwitchTab('bg')">🏡 Scenes</button>
+      <button class="cc-tab" id="ccTabChar" onclick="ccSwitchTab('char')">🧍 Chars</button>
+      <button class="cc-tab" id="ccTabObj" onclick="ccSwitchTab('obj')">📦 Objects</button>
+    </div>
+    <div class="cc-grid" id="ccGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL: VFX & Animations -->
+<div class="modal" id="proVfxModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>✨ VFX & Animations</h3><button class="btn" onclick="closeModal('proVfxModal')">✕</button></div>
+    <div class="field"><label>Selected Clip Animation:</label>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn" onclick="setClipAnim('none')">None</button>
+        <button class="btn" onclick="setClipAnim('bounce')">🏀 Bounce</button>
+        <button class="btn" onclick="setClipAnim('float')">☁️ Float</button>
+        <button class="btn" onclick="setClipAnim('pulse')">💓 Pulse</button>
+        <button class="btn" onclick="setClipAnim('shake')">📳 Shake</button>
+      </div>
+    </div>
+    <div class="field"><label>Stage Weather / Particle VFX:</label>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn" onclick="setStageVfx('none')">Off</button>
+        <button class="btn" onclick="setStageVfx('bokeh')">✨ Bokeh</button>
+        <button class="btn" onclick="setStageVfx('rain')">🌧️ Rain</button>
+        <button class="btn" onclick="setStageVfx('snow')">❄️ Snow</button>
+        <button class="btn" onclick="setStageVfx('stars')">⭐ Stars</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Audio / SFX / BGM -->
+<div class="modal" id="proAudioModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🔊 SFX & BGM Studio</h3><button class="btn" onclick="closeModal('proAudioModal')">✕</button></div>
+    <div class="cc-grid" style="margin-bottom:12px;">
+      <div class="cc-card" onclick="playSfx('pop')"><div class="ic">🫧</div><div class="nm">Pop</div></div>
+      <div class="cc-card" onclick="playSfx('whoosh')"><div class="ic">💨</div><div class="nm">Whoosh</div></div>
+      <div class="cc-card" onclick="playSfx('ding')"><div class="ic">🔔</div><div class="nm">Ding</div></div>
+      <div class="cc-card" onclick="playSfx('boom')"><div class="ic">💥</div><div class="nm">Boom</div></div>
+      <div class="cc-card" onclick="playSfx('laser')"><div class="ic">⚡</div><div class="nm">Zap</div></div>
+      <div class="cc-card" onclick="playSfx('suspense')"><div class="ic">😱</div><div class="nm">Mystery</div></div>
+    </div>
+    <button id="bgmToggleBtn" class="btn btn-green" style="width:100%;padding:10px;" onclick="toggleBgm()">🎵 Start Fact-Reels BGM</button>
+  </div>
+</div>
+
+<!-- MODAL: AI Auto-Scene -->
+<div class="modal" id="proAiModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🤖 AI Auto-Video Builder</h3><button class="btn" onclick="closeModal('proAiModal')">✕</button></div>
+    <div class="field"><label>Topic ya Story likho:</label><input id="aiTopicInput" type="text" placeholder="Jaise: Space ka rahasya, Gaon ki kahani..."></div>
+    <div class="field"><label>Scene Chuno:</label>
+      <select id="aiStyleSel">
+        <option value="city_nt">🌃 Mystery Night City</option>
+        <option value="field">🌾 Village Cartoon Story</option>
+        <option value="green">🟩 Green Screen</option>
+      </select>
+    </div>
+    <button class="btn btn-accent" style="width:100%;padding:10px;" onclick="generateAiScenes()">⚡ Generate 3 Scenes</button>
+  </div>
+</div>
+
+<!-- MODAL: Trim Clip -->
+<div class="modal" id="trimModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>↔️ Trim Clip</h3><button class="btn" onclick="closeModal('trimModal')">✕</button></div>
+    <div class="field"><label>Start Time: <b id="trimStartVal">0</b>s</label><input type="range" id="trimStart" min="0" max="30" step="0.1" oninput="updateTrimLive()"></div>
+    <div class="field"><label>Duration: <b id="trimDurVal">3</b>s</label><input type="range" id="trimDur" min="0.5" max="20" step="0.1" oninput="updateTrimLive()"></div>
+    <button class="btn btn-green" style="width:100%;padding:10px;" onclick="closeModal('trimModal')">✅ Done</button>
+  </div>
+</div>
+
+<!-- MODAL: Edit Clip -->
+<div class="modal" id="editModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>✏️ Edit Clip</h3><button class="btn" onclick="closeModal('editModal')">✕</button></div>
+    <div class="field"><label>Text / Emoji</label><input type="text" id="editText"></div>
+    <div class="field"><label>Color</label><input type="color" id="editColor" style="height:38px;"></div>
+    <div class="field"><label>Size</label><input type="range" id="editSize" min="20" max="220" value="64"></div>
+    <button class="btn btn-green" style="width:100%;padding:10px;" onclick="saveEditClip()">💾 Save</button>
+  </div>
+</div>
+
+<!-- MODAL: Hindi TTS -->
+<div class="modal" id="ttsModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🎙️ Text to Speech (Hindi/Eng)</h3><button class="btn" onclick="ttsStop();closeModal('ttsModal')">✕</button></div>
+    <div class="field"><textarea id="ttsInput" rows="4" placeholder="Yahan Hindi ya English text likho..."></textarea></div>
+    <div class="field"><label>Voice Chuno</label><select id="ttsVoice"></select></div>
+    <div class="row" style="margin-bottom:10px;">
+      <div class="field" style="flex:1;"><label>Speed: <span id="ttsRateVal">1.0</span>x</label><input id="ttsRate" type="range" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('ttsRateVal').textContent=this.value"></div>
+      <div class="field" style="flex:1;"><label>Pitch: <span id="ttsPitchVal">1.0</span></label><input id="ttsPitch" type="range" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('ttsPitchVal').textContent=this.value"></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="ttsSpeak()">▶️ Play Voice</button>
+      <button class="btn btn-red" style="flex:1;padding:10px;" onclick="ttsStop()">⏹️ Stop</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Site Editor -->
+<div class="modal" id="siteModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>⚙️ Site Editor</h3><button class="btn" onclick="closeModal('siteModal')">✕</button></div>
+    <div class="field"><label>Website Name</label><input id="setSiteName" type="text" value="🎬 ToonMaker AI"></div>
+    <div class="field"><label>Channel Watermark</label><input id="setWatermark" type="text" placeholder="@MyChannel"></div>
+    <div class="field"><label>Accent Color</label><input id="setAccent" type="color" value="#7c3aed" style="height:38px;"></div>
+    <div class="field"><label>Custom CSS</label><textarea id="setCss" rows="3" placeholder="body { ... }"></textarea></div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="saveSiteSettings()">💾 Save</button>
+      <button class="btn" style="padding:10px;" onclick="downloadHtml()">📥 Download HTML</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: One-Code Plugin Manager -->
+<div class="modal" id="pluginModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🧩 Add Any Tool (One-Code)</h3><button class="btn" onclick="closeModal('pluginModal')">✕</button></div>
+    <div class="field"><input id="tmToolName" type="text" placeholder="Tool ka naam"></div>
+    <div class="field"><textarea id="tmToolCode" rows="6" placeholder="HTML + CSS + JS code paste karo..." style="font-family:monospace;color:#38bdf8;"></textarea></div>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="tmSaveTool()">💾 Save & Run</button>
+      <button class="btn" style="padding:10px;" onclick="tmClearForm()">Clear</button>
+    </div>
+    <div id="tmToolList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const PX_PER_SEC = 55, LABEL_W = 58;
+const BLANK_IMG = new Image();
+BLANK_IMG.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+let clips = [], selectedId = null, currentTime = 0, totalDuration = 10, isPlaying = false;
+let lastFrameTime = 0, fpsFrames = 0, fpsLast = performance.now();
+let draggingClip = null, dragOffX = 0, dragOffY = 0, stageVfx = 'none';
+const particles = Array.from({length:35}, () => ({x:Math.random(), y:Math.random(), s:Math.random()*6+3, v:Math.random()*0.008+0.003}));
+
+// Scenes, Full-Body Characters, Objects
+const SCENES = [
+  {id:'green',name:'🟩 Green Screen',ic:'🟩',sky:'#00B140'},
+  {id:'field',name:'🌾 Village Field',ic:'🌾',sky:'#38bdf8',ground:'#22c55e',sun:'#fde047'},
+  {id:'field_ev',name:'🌅 Sunset Field',ic:'🌅',sky:'#fb923c',ground:'#15803d',sun:'#ef4444'},
+  {id:'house',name:'🏡 Village House',ic:'🏡',sky:'#60a5fa',ground:'#4ade80',house:'#f59e0b'},
+  {id:'house_nt',name:'🏚️ Haunted House',ic:'🏚️',sky:'#0f172a',ground:'#1e293b',house:'#334155',night:true},
+  {id:'bedroom',name:'🛏️ Bedroom',ic:'🛏️',wall:'#fef3c7',floor:'#92400e'},
+  {id:'room_bl',name:'🛋️ Living Room',ic:'🛋️',wall:'#dbeafe',floor:'#78350f'},
+  {id:'school',name:'🏫 Classroom',ic:'🏫',wall:'#fde68a',floor:'#b45309'},
+  {id:'hospital',name:'🏥 Hospita
