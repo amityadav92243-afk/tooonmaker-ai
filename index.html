@@ -1,0 +1,2106 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ToonMaker AI – 60FPS Pro Studio</title>
+<style>
+  :root {
+    --bg: #0B0D13;
+    --panel: #131722;
+    --card: #1B2132;
+    --border: #283148;
+    --text: #F1F5F9;
+    --muted: #94A3B8;
+    --accent: #00E5FF;
+    --violet: #8B5CF6;
+    --gold: #F59E0B;
+    --coral: #FF4D6D;
+    --green: #10B981;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
+    overflow: hidden; overscroll-behavior: none;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+  button, select, input, textarea { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; padding: 0; }
+  button:active { transform: scale(0.96); }
+
+  /* 1. TOP BAR */
+  .topbar {
+    height: 46px; flex: 0 0 46px; background: var(--panel);
+    border-bottom: 1px solid var(--border); padding: 0 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .brand-icon {
+    width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--violet));
+    display: flex; align-items: center; justify-content: center; color: #0B0D13;
+  }
+  .brand-title { font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .top-actions { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+  .btn-pill {
+    height: 30px; padding: 0 9px; border-radius: 8px; flex-shrink: 0;
+    background: var(--card); border: 1px solid var(--border);
+    font-size: 10px; font-weight: 700; color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  }
+  .btn-accent { color: var(--accent); }
+  .btn-gold { color: #FCD34D; }
+  .btn-green { color: #34D399; }
+  .btn-primary {
+    background: linear-gradient(90deg, var(--accent), var(--violet));
+    color: #0B0D13; border: none; font-weight: 800;
+  }
+  .select-pill {
+    height: 30px; padding: 0 5px; border-radius: 8px; max-width: 92px;
+    background: var(--card); border: 1px solid var(--border);
+    font-size: 10px; font-weight: 700; color: var(--text); outline: none;
+  }
+
+  /* 2. PREVIEW STAGE */
+  .stage-wrap {
+    flex: 1 1 0%; min-height: 220px; position: relative; overflow: hidden;
+    background: #06080D; display: flex; align-items: center; justify-content: center;
+    padding: 6px; border-bottom: 1px solid var(--border);
+  }
+  #stageCanvas {
+    max-width: 100%; max-height: 100%; width: auto; height: auto; display: block;
+    background: #1A0B2E; border-radius: 10px; border: 1px solid #242E47;
+    touch-action: none;
+  }
+  #fpsBadge {
+    position: absolute; top: 8px; left: 8px; z-index: 20;
+    background: rgba(11,13,19,0.85); border: 1px solid var(--border);
+    color: var(--accent); font-family: ui-monospace, monospace;
+    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    pointer-events: none;
+  }
+  .banner-pill {
+    display: none; position: absolute; top: 8px; right: 8px;
+    background: var(--violet); color: #fff; font-size: 10px; font-weight: 700;
+    padding: 5px 10px; border-radius: 999px; gap: 6px; align-items: center; z-index: 25;
+  }
+  .banner-pill.show { display: flex; }
+  .quick-bar {
+    display: none; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(19,23,34,0.94); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 6px; gap: 4px; align-items: center; z-index: 20;
+    max-width: 96%; overflow-x: auto;
+  }
+  .quick-bar.show { display: flex; }
+  .qb-btn {
+    padding: 5px 9px; border-radius: 999px; background: var(--card);
+    font-size: 10px; font-weight: 700; color: var(--text); white-space: nowrap;
+  }
+  .qb-voice { background: rgba(139,92,246,0.32); border: 1px solid var(--violet); color: #DDD6FE; }
+  .qb-del { background: rgba(255,77,109,0.22); color: var(--coral); }
+
+  /* 3. TRANSPORT BAR */
+  .transport {
+    height: 42px; flex: 0 0 42px; background: var(--panel);
+    border-bottom: 1px solid var(--border); padding: 0 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .play-btn {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); color: #0B0D13;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .time-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 700; background: var(--card);
+    border: 1px solid var(--border); padding: 4px 7px; border-radius: 6px; white-space: nowrap;
+  }
+
+  /* 4. MULTI-TRACK TIMELINE */
+  .timeline-wrap {
+    flex: 0 0 184px; background: #0C0F17; position: relative; overflow: auto;
+  }
+  #timelineInner { position: relative; min-height: 100%; }
+  .ruler-row {
+    position: sticky; top: 0; z-index: 30; height: 24px;
+    display: flex; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .track-label-col {
+    width: 58px; flex-shrink: 0; position: sticky; left: 0; z-index: 35;
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; gap: 2px;
+    font-size: 9px; font-weight: 800; color: var(--muted);
+  }
+  .voice-add-mini {
+    background: rgba(16,185,129,0.2); border: 1px solid var(--green); color: #6EE7B7;
+    font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px;
+  }
+  #timeRuler { flex: 1; position: relative; height: 100%; cursor: ew-resize; touch-action: none; }
+  .ruler-tick {
+    position: absolute; top: 0; bottom: 0; border-left: 1px solid #334155;
+    font-size: 9px; font-family: monospace; color: var(--muted); padding: 2px 0 0 3px;
+    pointer-events: none;
+  }
+  .track-row {
+    display: flex; height: 22px; border-bottom: 1px solid rgba(40,49,72,0.65); position: relative;
+  }
+  .track-lane { flex: 1; position: relative; height: 100%; }
+  .clip-block {
+    position: absolute; top: 2px; bottom: 2px; border-radius: 5px;
+    display: flex; align-items: center; padding: 0 6px;
+    font-size: 10px; font-weight: 700; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; border: 1px solid transparent;
+  }
+  .clip-selected { border-color: var(--accent) !important; box-shadow: 0 0 0 1.5px var(--accent); z-index: 15; }
+  #playheadLine {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--accent);
+    z-index: 40; pointer-events: none; will-change: transform; transform: translate3d(58px, 0, 0);
+  }
+  #playheadHandle {
+    position: absolute; top: 0; left: -15px; width: 32px; height: 26px;
+    pointer-events: auto; cursor: ew-resize; touch-action: none;
+    display: flex; align-items: flex-start; justify-content: center;
+  }
+  .ph-knob { width: 18px; height: 16px; background: var(--accent); border-radius: 3px 3px 8px 8px; }
+
+  /* 5. BOTTOM 5-BUTTON DOCK */
+  .dock {
+    height: 54px; flex: 0 0 54px; background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    padding: 0 4px; z-index: 50;
+  }
+  .dock-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; height: 46px; border-radius: 9px; color: var(--muted);
+    font-size: 10px; font-weight: 700;
+  }
+  .dock-btn.active { color: var(--accent); background: rgba(0,229,255,0.12); }
+
+  /* SLIDE-UP DRAWER */
+  .drawer {
+    position: fixed; left: 0; right: 0; bottom: 54px; max-height: 46dvh;
+    background: rgba(19,23,34,0.98); border-top: 1px solid var(--accent);
+    border-radius: 14px 14px 0 0; box-shadow: 0 -8px 28px rgba(0,0,0,0.75);
+    z-index: 45; display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(110%); transition: transform 0.16s ease; pointer-events: none;
+  }
+  .drawer.open { transform: translateY(0%); pointer-events: auto; }
+  .drawer-head {
+    height: 36px; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .drawer-title { font-size: 12px; font-weight: 800; color: var(--accent); }
+  .drawer-body {
+    flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    font-size: 12px;
+  }
+
+  /* CONTROLS */
+  .tab-row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+  .sub-tab {
+    padding: 5px 10px; border-radius: 999px; background: var(--card);
+    border: 1px solid var(--border); font-size: 11px; font-weight: 700; color: var(--muted);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .sub-tab.active { background: var(--accent); color: #0B0D13; border-color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .card-btn {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 9px; font-size: 11px; font-weight: 700; color: var(--text); text-align: left;
+  }
+  .field-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .input-box {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 9px; font-size: 12px; color: var(--text); outline: none;
+  }
+  .input-box:focus { border-color: var(--accent); }
+  .btn-full {
+    width: 100%; padding: 9px 12px; border-radius: 9px; font-size: 12px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    padding: 4px 8px; border-radius: 999px; background: var(--bg);
+    border: 1px solid var(--border); font-size: 10px; font-weight: 700; color: #CBD5E1;
+  }
+  .chip.active { background: var(--accent); color: #0B0D13; border-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 2px 0; }
+
+  /* MODALS, SITE EDITOR, TOAST, ERROR */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+    z-index: 60; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 360px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  #siteEditorScreen {
+    display: none; position: fixed; inset: 0; z-index: 80;
+    background: var(--bg); color: var(--text); flex-direction: column; overflow: hidden;
+  }
+  #siteEditorScreen.open { display: flex; }
+  .se-head {
+    height: 48px; flex: 0 0 48px; background: var(--panel);
+    border-bottom: 1px solid var(--border); padding: 0 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .se-tabs {
+    display: flex; gap: 6px; padding: 8px 10px; background: var(--panel);
+    border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0;
+  }
+  .se-body {
+    flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    max-width: 640px; width: 100%; margin: 0 auto;
+  }
+  .swatch-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  body.ui-big .btn-pill { height: 34px; font-size: 11px; padding: 0 11px; }
+  body.ui-big .dock { height: 60px; flex-basis: 60px; }
+  body.ui-big .dock-btn { height: 52px; font-size: 11px; }
+  body.ui-big .drawer { bottom: 60px; }
+
+  #toast {
+    position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+    background: var(--card); border: 1px solid var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 999px;
+    z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    max-width: 90vw; text-align: center;
+  }
+  #errorBanner {
+    display: none; position: fixed; inset: 0; background: #450A0A; color: #FECACA;
+    z-index: 999; padding: 16px; font-family: monospace; font-size: 12px; overflow: auto;
+  }
+</style>
+<style id="user-custom-css"></style>
+</head>
+<body>
+<div id="errorBanner"></div>
+
+<div id="app">
+  <!-- 1. TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20M7 4l3 6M14 4l3 6"/></svg>
+      </div>
+      <div id="brandTitle" class="brand-title">ToonMaker AI</div>
+    </div>
+    <div class="top-actions">
+      <button id="btnRatio" class="btn-pill btn-accent" onclick="cycleRatio()">9:16</button>
+      <select id="tplSelect" class="select-pill" onchange="loadTemplate(this.value)">
+        <option value="fact">Fact Reels</option>
+        <option value="story">Indian Story</option>
+        <option value="blank">Blank</option>
+      </select>
+      <button id="btnThumb" class="btn-pill btn-gold" onclick="downloadThumb()">Thumb</button>
+      <button class="btn-pill btn-accent" onclick="openSiteEditor()">⚙️ Site</button>
+      <button class="btn-pill btn-primary" onclick="openExport()">Export</button>
+    </div>
+  </header>
+
+  <!-- 2. PREVIEW STAGE -->
+  <main class="stage-wrap">
+    <div id="fpsBadge">READY • 60FPS</div>
+    <canvas id="stageCanvas" width="540" height="960"></canvas>
+
+    <div id="pathBanner" class="banner-pill">
+      <span>✍️ Draw Motion Path</span>
+      <button onclick="setPathMode(false)" style="background:rgba(0,0,0,0.35);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">Done</button>
+    </div>
+
+    <div id="quickBar" class="quick-bar">
+      <button class="qb-btn" onclick="openDrawer('edit')">Edit</button>
+      <button id="qbVoice" class="qb-btn qb-voice" onclick="openDrawer('edit')">🎙️ Voice</button>
+      <button class="qb-btn" onclick="setPathMode(true)">✍️ Path</button>
+      <button class="qb-btn" onclick="duplicateSelected()">Copy</button>
+      <button class="qb-btn qb-del" onclick="deleteSelected()">Delete</button>
+    </div>
+  </main>
+
+  <!-- 3. TRANSPORT BAR -->
+  <div class="transport">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button id="btnPlay" class="play-btn" onclick="togglePlay()" title="Play/Pause">
+        <svg id="playSvg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+      </button>
+      <div id="timeDisplay" class="time-readout">00:00.0 / 00:18.0</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button class="btn-pill" onclick="addScene()">+ Scene</button>
+      <button id="btnFpsMode" class="btn-pill btn-green" onclick="toggleFpsMode()">60 FPS</button>
+      <button class="btn-pill" onclick="undo()" title="Undo">↩</button>
+    </div>
+  </div>
+
+  <!-- 4. MULTI-TRACK 60FPS TIMELINE -->
+  <section id="timelineScroll" class="timeline-wrap">
+    <div id="timelineInner">
+      <div class="ruler-row">
+        <div class="track-label-col">TRACKS</div>
+        <div id="timeRuler"></div>
+      </div>
+      <div id="tracksContainer"></div>
+      <div id="playheadLine">
+        <div id="playheadHandle"><div class="ph-knob"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. BOTTOM 5-BUTTON DOCK -->
+  <nav class="dock">
+    <button class="dock-btn" data-tab="presets" onclick="openDrawer('presets')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Presets</span>
+    </button>
+    <button class="dock-btn" data-tab="edit" onclick="openDrawer('edit')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+      <span>Edit</span>
+    </button>
+    <button class="dock-btn" data-tab="audio" onclick="openDrawer('audio')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      <span>Audio</span>
+    </button>
+    <button class="dock-btn" data-tab="effects" onclick="openDrawer('effects')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/></svg>
+      <span>Effects</span>
+    </button>
+    <button class="dock-btn" data-tab="ai" onclick="openDrawer('ai')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>
+      <span>AI Studio</span>
+    </button>
+  </nav>
+</div>
+
+<!-- SLIDE-UP CONTEXT DRAWER -->
+<div id="drawer" class="drawer">
+  <div class="drawer-head">
+    <div id="drawerTitle" class="drawer-title">Editor</div>
+    <button class="btn-pill" onclick="closeDrawer()">✕</button>
+  </div>
+  <div id="drawerBody" class="drawer-body"></div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div id="exportModal" class="modal-bg">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:14px;">Export Playable Video</strong>
+      <button class="btn-pill" onclick="closeExport()">✕</button>
+    </div>
+    <div id="expMeta" style="font-size:11px;color:var(--accent);font-weight:700;">9:16 • 18.0s • 60 FPS</div>
+    <div class="chip-row">
+      <button id="expFps60" class="chip active" onclick="setExportFps(60)">60 FPS (Ultra Smooth)</button>
+      <button id="expFps30" class="chip" onclick="setExportFps(30)">30 FPS (Light)</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);">Records animated Canvas + mixed Web Audio (Hindi AI Voices, Mic, SFX & BGM) into a real playable video file.</div>
+    <div id="expProgWrap" style="display:none;flex-direction:column;gap:5px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;"><span>Rendering...</span><span id="expPct">0%</span></div>
+      <div style="height:8px;background:var(--card);border-radius:999px;overflow:hidden;"><div id="expBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--violet));"></div></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="btnStartExp" class="btn-full btn-primary" onclick="startExport()">Render & Download</button>
+      <button id="btnCancelExp" class="btn-full" style="display:none;background:var(--coral);color:#fff;" onclick="cancelExport()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULL-SCREEN SITE EDITOR -->
+<div id="siteEditorScreen">
+  <div class="se-head">
+    <button class="btn-pill" onclick="closeSiteEditor()">← Back</button>
+    <strong style="font-size:13px;color:var(--accent);">⚙️ Site Editor</strong>
+    <button class="btn-pill btn-primary" onclick="saveSiteCfg(true)">Save & Apply</button>
+  </div>
+  <div id="seTabs" class="se-tabs"></div>
+  <div id="seBody" class="se-body"></div>
+</div>
+
+<input id="galleryInput" type="file" accept="image/*,video/*,audio/*" style="display:none" onchange="handleGalleryImport(event)" />
+<input id="remixInput" type="file" accept="video/*" style="display:none" onchange="handleRemixUpload(event)" />
+<div id="toast"></div>
+
+<script>
+/* ============================================================================
+   TOONMAKER AI – 60FPS PRO STUDIO (ZERO-DEPENDENCY, MASTER AUDIO CLOCK)
+   ============================================================================ */
+const STORE_KEY = 'toonmaker_60fps_proj_v1';
+const SITE_KEY  = 'toonmaker_60fps_site_v1';
+const LABEL_W   = 58;
+
+const DEFAULT_SITE = {
+  siteName: 'ToonMaker AI',
+  watermark: '',
+  accent: '#00E5FF',
+  theme: 'slate',
+  uiScale: 'compact',
+  defaultRatio: '9:16',
+  defaultFps: 60,
+  defaultVoice: 'Charon',
+  showThumbBtn: true,
+  showTplSelect: true,
+  apiKey: '',
+  githubEditUrl: '',
+  customCss: ''
+};
+
+const VOICES = [
+  { id: 'Charon', name: 'Fact Narrator',     desc: 'Deep & Crisp' },
+  { id: 'Orus',   name: 'Storyteller Male',  desc: 'Warm Hindi' },
+  { id: 'Puck',   name: 'Young Boy',         desc: 'Upbeat' },
+  { id: 'Kore',   name: 'Clear Female Host', desc: 'Crisp Host' },
+  { id: 'Aoede',  name: 'Sweet Female/Maa',  desc: 'Soft & Clear' },
+  { id: 'Leda',   name: 'Energetic Kid',     desc: 'Youthful' }
+];
+
+const TRACKS = [
+  { id: 'scenes', label: 'SCENES', bg: 'rgba(139,92,246,0.34)', bd: '#8B5CF6' },
+  { id: 'badges', label: 'BADGES', bg: 'rgba(245,158,11,0.30)', bd: '#F59E0B' },
+  { id: 'chars',  label: 'CHARS',  bg: 'rgba(0,229,255,0.24)',  bd: '#00E5FF' },
+  { id: 'props',  label: 'PROPS',  bg: 'rgba(56,189,248,0.24)', bd: '#38BDF8' },
+  { id: 'text',   label: 'TEXT',   bg: 'rgba(244,63,94,0.30)',  bd: '#F43F5E' },
+  { id: 'voice',  label: 'VOICE',  bg: 'rgba(16,185,129,0.30)', bd: '#10B981' },
+  { id: 'vfx',    label: 'VFX',    bg: 'rgba(168,85,247,0.28)', bd: '#A855F7' }
+];
+
+const BADGE_THEMES = {
+  gold:  { bg: '#260822', bd: '#F59E0B', tx: '#FFFFFF' },
+  cyan:  { bg: '#082F49', bd: '#00E5FF', tx: '#FFFFFF' },
+  coral: { bg: '#3B0718', bd: '#FF4D6D', tx: '#FFFFFF' },
+  white: { bg: '#FFFFFF', bd: '#1E293B', tx: '#991B1B' }
+};
+
+let siteCfg = { ...DEFAULT_SITE };
+let siteTab = 'theme';
+
+const state = {
+  project: null,
+  undoStack: [],
+  currentTime: 0,
+  isPlaying: false,
+  targetFps: 60,
+  exportFps: 60,
+  syncOffsetMs: 0,
+  pxPerSec: 44,
+  selectedId: null,
+  selectedSceneId: null,
+  drawerTab: null,
+  presetSub: 'badges',
+  aiSub: 'remix',
+  galleryMode: 'overlay',
+  pathMode: false,
+  dragging: false,
+  dragOff: { x: 0, y: 0 },
+  micPitch: 1.0,
+  remix: { url: null, name: '', dur: 12, ratio: '9:16', frames: [], prompt: '', busy: false, status: '' }
+};
+
+const audioBank = new Map();
+const importedMedia = new Map();
+let audioCtx = null, voiceGain = null, bgmGain = null, sfxGain = null, voiceChainIn = null;
+let activeSources = [], bgmTimer = null;
+let micRecorder = null, micChunks = [], isRecordingMic = false;
+let exportRecorder = null, exportCancelled = false;
+
+let playAudioStart = 0, playTimelineStart = 0, lastRenderMs = 0, lastUiMs = 0;
+let fpsFrames = 0, fpsLastSample = 0, measuredFps = 60;
+let spokenFallbackIds = new Set();
+let scrubQueued = false, pendingScrubX = 0;
+
+const SEEDS = Array.from({ length: 24 }, (_, i) => ({
+  s: i * 97.3, i, col: ['#F43F5E', '#FACC15', '#38BDF8', '#4ADE80', '#A855F7'][i % 5]
+}));
+
+const bgCache = document.createElement('canvas');
+const bgCacheCtx = bgCache.getContext('2d');
+let bgCacheKey = '';
+
+const canvas = document.getElementById('stageCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const playheadEl = document.getElementById('playheadLine');
+const timeDisplayEl = document.getElementById('timeDisplay');
+const fpsBadgeEl = document.getElementById('fpsBadge');
+
+function uid(p) { return p + '_' + Math.random().toString(36).slice(2, 8); }
+function getApiKey() { return (siteCfg.apiKey || '').trim(); }
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+function showToast(msg, ms = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(t._tm); t._tm = setTimeout(() => { t.style.opacity = '0'; }, ms);
+}
+
+/* ==================== AUDIO ENGINE (STUDIO EQ + MASTER CLOCK) ==================== */
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    voiceGain = audioCtx.createGain();
+    bgmGain = audioCtx.createGain();
+    sfxGain = audioCtx.createGain();
+    voiceGain.gain.value = 1.0;
+    bgmGain.gain.value = state.project?.audio?.bgmVol ?? 0.22;
+    sfxGain.gain.value = 0.8;
+
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80;
+    const eq = audioCtx.createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = 3000; eq.gain.value = 3.0;
+    hp.connect(eq); eq.connect(voiceGain);
+    voiceChainIn = hp;
+
+    voiceGain.connect(audioCtx.destination);
+    bgmGain.connect(audioCtx.destination);
+    sfxGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function makeEnvelope(ab) {
+  const ch = ab.getChannelData(0), step = Math.max(1, Math.floor(ab.sampleRate / 20));
+  const len = Math.ceil(ch.length / step), env = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    let sum = 0, st = i * step, en = Math.min(ch.length, st + step);
+    for (let j = st; j < en; j += 4) sum += ch[j] * ch[j];
+    env[i] = Math.min(1, Math.sqrt(sum / Math.max(1, (en - st) / 4)) * 3.8);
+  }
+  return env;
+}
+
+function saveUndo() {
+  state.undoStack.push(JSON.stringify(state.project));
+  if (state.undoStack.length > 20) state.undoStack.shift();
+  safeSet(STORE_KEY, JSON.stringify(state.project));
+}
+
+function undo() {
+  if (!state.undoStack.length) return showToast('Nothing to undo');
+  state.project = JSON.parse(state.undoStack.pop());
+  state.selectedId = null; state.selectedSceneId = null;
+  applyRatio(); renderAll(); showToast('Undone');
+}
+
+/* ==================== TEMPLATES ==================== */
+function makeFactDemo() {
+  return {
+    name: 'Fact Reels Demo',
+    ratio: '9:16',
+    duration: 18,
+    audio: { bgm: 'none', bgmVol: 0.22 },
+    camera: { zoom: 1, panX: 0, panY: 0 },
+    scenes: [
+      { id: 'sc1', name: '1. Itchy Scalp', start: 0,  end: 6,  bg: 'purpleScalp', trans: 'fade' },
+      { id: 'sc2', name: '2. Shampoo',     start: 6,  end: 12, bg: 'purpleScalp', trans: 'slide' },
+      { id: 'sc3', name: '3. Free Party',  start: 12, end: 18, bg: 'blueFact',    trans: 'zoom' }
+    ],
+    clips: [
+      // Scene 1 (0-6s)
+      { id: 'b1', track: 'badges', type: 'pillBadge', label: 'ITCHY SCALP', text: 'ITCHY SCALP', theme: 'gold', start: 0.1, end: 5.9, x: 0.5, y: 0.11, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'p0', track: 'props',  type: 'finger',    label: 'Finger Pointer', start: 0.2, end: 5.8, x: 0.34, y: 0.44, scale: 1, rot: 0, opacity: 1, ease: 'smooth', anim: 'float' },
+      { id: 'b2', track: 'badges', type: 'counter',   label: 'Counter x100', text: 'x100', theme: 'white', start: 0.4, end: 5.9, x: 0.68, y: 0.34, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 't1', track: 'text',   type: 'subtitle',  label: 'क्या आपके सिर में...', text: 'क्या आपके सिर में भी बार-बार खुजली होती है?', voiceId: 'Charon', start: 0.2, end: 5.8, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      // Scene 2 (6-12s)
+      { id: 'b3', track: 'badges', type: 'pillBadge', label: 'PREMIUM SHAMPOO', text: 'PREMIUM SHAMPOO', theme: 'cyan', start: 6.1, end: 9.2, x: 0.5, y: 0.11, scale: 0.95, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'b3b',track: 'badges', type: 'pillBadge', label: 'STILL THERE?', text: 'STILL THERE?', theme: 'coral', start: 9.2, end: 11.9, x: 0.5, y: 0.11, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'p1', track: 'props',  type: 'shampoo',   label: 'Shampoo Bottle', start: 6.2, end: 9.2, x: 0.30, y: 0.38, scale: 1, rot: -8, opacity: 1, ease: 'spring', anim: 'slide' },
+      { id: 'p1b',track: 'props',  type: 'questionMark', label: 'Question ?', start: 9.2, end: 11.9, x: 0.5, y: 0.38, scale: 1.05, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+      { id: 'c1', track: 'chars',  type: 'fungus',    label: 'Fungus Mascot', expr: 'evil', start: 6.3, end: 11.9, x: 0.66, y: 0.64, scale: 1.05, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+      { id: 'v1', track: 'vfx',    type: 'foam',      label: 'Foam Bubbles', start: 6.2, end: 9.5 },
+      { id: 't2', track: 'text',   type: 'subtitle',  label: 'महंगा शैंपू लगाने...', text: 'महंगा शैंपू लगाने पर भी डैंड्रफ वापस क्यों आ जाता है?', voiceId: 'Charon', start: 6.2, end: 11.8, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      // Scene 3 (12-18s)
+      { id: 'b4', track: 'badges', type: 'pillBadge', label: 'INSIDE YOUR SCALP', text: 'INSIDE YOUR SCALP', theme: 'gold', start: 12.1, end: 17.9, x: 0.5, y: 0.11, scale: 0.96, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'p2', track: 'props',  type: 'oilBottle', label: 'Oil Bottle', start: 12.2, end: 17.9, x: 0.5, y: 0.28, scale: 1, rot: 0, opacity: 1, ease: 'smooth', anim: 'float' },
+      { id: 'c2', track: 'chars',  type: 'fungus',    label: 'Party Fungus', expr: 'party', start: 12.3, end: 17.9, x: 0.5, y: 0.66, scale: 1.15, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+      { id: 'b5', track: 'badges', type: 'speechBubble', label: 'FREE PARTY!', text: 'FREE PARTY!', theme: 'white', start: 12.8, end: 17.9, x: 0.5, y: 0.44, scale: 0.92, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'v2', track: 'vfx',    type: 'oilDrops',  label: 'Oil Drops', start: 12.2, end: 15.0 },
+      { id: 'v3', track: 'vfx',    type: 'confetti',  label: 'Confetti Burst', start: 12.8, end: 17.9 },
+      { id: 't3', track: 'text',   type: 'subtitle',  label: 'क्योंकि सिर का तेल...', text: 'क्योंकि सिर का तेल फंगस के लिए फ्री पार्टी बना देता है!', voiceId: 'Puck', start: 12.2, end: 17.8, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' }
+    ]
+  };
+}
+
+function makeIndianStoryDemo() {
+  return {
+    name: 'Indian Story Demo',
+    ratio: '16:9',
+    duration: 12,
+    audio: { bgm: 'none', bgmVol: 0.22 },
+    camera: { zoom: 1, panX: 0, panY: 0 },
+    scenes: [
+      { id: 'sc1', name: '1. Village', start: 0, end: 6,  bg: 'village', trans: 'fade' },
+      { id: 'sc2', name: '2. Farm',    start: 6, end: 12, bg: 'farm',    trans: 'slide' }
+    ],
+    clips: [
+      { id: 'b1', track: 'badges', type: 'pillBadge', label: 'किसान की कहानी', text: 'किसान की कहानी', theme: 'gold', start: 0.1, end: 5.9, x: 0.5, y: 0.12, scale: 0.9, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'c1', track: 'chars',  type: 'farmer',    label: 'Ramu Kisan', expr: 'happy', start: 0, end: 6, x: 0.34, y: 0.66, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'slide' },
+      { id: 'c2', track: 'chars',  type: 'raju',      label: 'Raju Boy',   expr: 'happy', start: 0.2, end: 6, x: 0.66, y: 0.70, scale: 0.85, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+      { id: 't1', track: 'text',   type: 'subtitle',  label: 'नमस्ते दोस्तों! आज...', text: 'नमस्ते दोस्तों! आज हम सुनेंगे एक मेहनती किसान और राजू की कहानी।', voiceId: 'Orus', start: 0.2, end: 5.8, x: 0.5, y: 0.88, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+      { id: 'c3', track: 'chars',  type: 'raju',      label: 'Raju Farm',  expr: 'talking', start: 6, end: 12, x: 0.5, y: 0.68, scale: 1, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+      { id: 'v1', track: 'vfx',    type: 'sparkles',  label: 'Sparkles', start: 6.1, end: 11.9 },
+      { id: 't2', track: 'text',   type: 'subtitle',  label: 'पापा, मैं भी आपकी...', text: 'पापा, आज मैं भी खेत में आपकी पूरी मदद करूँगा!', voiceId: 'Leda', start: 6.2, end: 11.8, x: 0.5, y: 0.88, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' }
+    ]
+  };
+}
+
+function makeBlankDemo() {
+  return {
+    name: 'Blank Project',
+    ratio: '9:16',
+    duration: 10,
+    audio: { bgm: 'none', bgmVol: 0.22 },
+    camera: { zoom: 1, panX: 0, panY: 0 },
+    scenes: [{ id: 'sc1', name: 'Scene 1', start: 0, end: 10, bg: 'blueFact', trans: 'none' }],
+    clips: [
+      { id: 't1', track: 'text', type: 'subtitle', label: 'Tap to edit text...', text: 'यहाँ अपनी कहानी का डायलॉग लिखें!', voiceId: siteCfg.defaultVoice || 'Charon', start: 0.2, end: 5.0, x: 0.5, y: 0.84, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' }
+    ]
+  };
+}
+
+function loadTemplate(v) {
+  stopPlay(); saveUndo();
+  state.project = v === 'story' ? makeIndianStoryDemo() : (v === 'blank' ? makeBlankDemo() : makeFactDemo());
+  state.currentTime = 0; state.selectedId = null; state.selectedSceneId = null;
+  applyRatio(); renderAll();
+  showToast('Loaded ' + state.project.name);
+}
+
+/* ==================== RATIO & FPS MODE ==================== */
+function applyRatio() {
+  const r = state.project.ratio || '9:16';
+  document.getElementById('btnRatio').textContent = r;
+  if (r === '16:9') { canvas.width = 960; canvas.height = 540; canvas.style.aspectRatio = '16 / 9'; }
+  else if (r === '1:1') { canvas.width = 720; canvas.height = 720; canvas.style.aspectRatio = '1 / 1'; }
+  else { canvas.width = 540; canvas.height = 960; canvas.style.aspectRatio = '9 / 16'; }
+  bgCacheKey = '';
+}
+
+function cycleRatio() {
+  const list = ['9:16', '16:9', '1:1'];
+  state.project.ratio = list[(list.indexOf(state.project.ratio) + 1) % list.length];
+  applyRatio(); renderFrame(state.currentTime);
+  safeSet(STORE_KEY, JSON.stringify(state.project));
+  showToast('Ratio: ' + state.project.ratio);
+}
+
+function toggleFpsMode() {
+  state.targetFps = state.targetFps === 60 ? 30 : 60;
+  document.getElementById('btnFpsMode').textContent = state.targetFps + ' FPS';
+  if (!state.isPlaying) fpsBadgeEl.textContent = `READY • ${state.targetFps}FPS`;
+  showToast('Playback Mode: ' + state.targetFps + ' FPS');
+}
+
+/* ==================== DETERMINISTIC 60FPS RENDER ENGINE ==================== */
+function getSceneAt(t) {
+  const s = state.project.scenes;
+  return s.find(x => t >= x.start && t < x.end) || s[s.length - 1];
+}
+
+function getMouthAmp(t) {
+  for (let i = 0; i < state.project.clips.length; i++) {
+    const c = state.project.clips[i];
+    if (c.track === 'voice' && t >= c.start && t <= c.end) {
+      const entry = audioBank.get(c.id);
+      if (entry && entry.envelope) {
+        const idx = Math.floor((t - c.start) * 20);
+        if (idx >= 0 && idx < entry.envelope.length) return entry.envelope[idx];
+      }
+      return 0.4 + 0.5 * Math.abs(Math.sin(t * 15));
+    }
+  }
+  return 0;
+}
+
+function rRect(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r);
+  else c.rect(x, y, w, h);
+}
+
+function easeVal(p, mode) {
+  if (p >= 1) return 1;
+  if (p <= 0) return 0;
+  if (mode === 'smooth') return p * p * (3 - 2 * p);
+  if (mode === 'bounce') return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+  return 1 - Math.pow(2, -10 * p) * Math.cos((p * 10 - 0.75) * (2 * Math.PI) / 3);
+}
+
+function getPose(c, t, W, H) {
+  const lt = t - c.start, dur = Math.max(0.1, c.end - c.start);
+  const p = Math.min(1, Math.max(0, lt / Math.min(0.42, dur * 0.35)));
+  const e = easeVal(p, c.ease || 'spring');
+  let cx = (c.x ?? 0.5) * W, cy = (c.y ?? 0.5) * H;
+  let sc = c.scale ?? 1, rot = (c.rot ?? 0) * Math.PI / 180, alpha = c.opacity ?? 1;
+
+  if (c.path && c.path.length > 1) {
+    const prog = Math.max(0, Math.min(1, lt / dur));
+    const idx = prog * (c.path.length - 1), i0 = Math.floor(idx), i1 = Math.min(c.path.length - 1, i0 + 1), f = idx - i0;
+    cx = (c.path[i0].x + (c.path[i1].x - c.path[i0].x) * f) * W;
+    cy = (c.path[i0].y + (c.path[i1].y - c.path[i0].y) * f) * H;
+  }
+  if (c.anim === 'pop') { sc *= (0.15 + 0.85 * e); alpha *= Math.min(1, p * 2.5); }
+  else if (c.anim === 'slide') { cy += (1 - e) * H * 0.18; alpha *= Math.min(1, p * 2); }
+  else if (c.anim === 'bounce') { cy -= Math.abs(Math.sin(t * 5.2)) * H * 0.018; }
+  else if (c.anim === 'float') { cy += Math.sin(t * 3.6) * H * 0.014; }
+  return { cx, cy, sc, rot, alpha, lt, dur };
+}
+
+function drawCachedBG(bg, W, H) {
+  const key = `${bg}_${W}_${H}`;
+  if (bgCacheKey !== key) {
+    bgCache.width = W; bgCache.height = H;
+    renderBG(bgCacheCtx, bg, W, H);
+    bgCacheKey = key;
+  }
+  ctx.drawImage(bgCache, 0, 0);
+}
+
+function renderBG(c, bg, W, H) {
+  if (bg && bg.startsWith('media_') && importedMedia.has(bg)) {
+    c.drawImage(importedMedia.get(bg), 0, 0, W, H); return;
+  }
+  const g = c.createLinearGradient(0, 0, 0, H);
+  if (bg === 'blueFact') { g.addColorStop(0, '#071B3E'); g.addColorStop(1, '#0F3A6D'); }
+  else if (bg === 'emerald') { g.addColorStop(0, '#022C22'); g.addColorStop(1, '#065F46'); }
+  else if (bg === 'cityNight') { g.addColorStop(0, '#0F172A'); g.addColorStop(1, '#1E1B4B'); }
+  else if (bg === 'village' || bg === 'farm') { g.addColorStop(0, '#38BDF8'); g.addColorStop(1, '#BAE6FD'); }
+  else if (bg === 'classroom') { g.addColorStop(0, '#FEF3C7'); g.addColorStop(1, '#FDE68A'); }
+  else { g.addColorStop(0, '#4A0D3D'); g.addColorStop(1, '#7A1A54'); }
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  if (bg === 'purpleScalp' || bg === 'blueFact' || bg === 'emerald') {
+    c.strokeStyle = 'rgba(255,255,255,0.11)'; c.lineWidth = 2.5;
+    for (let i = 0; i < 9; i++) {
+      c.beginPath(); c.arc(((i * 193) % (W + 40)) - 20, (i * 127) % (H * 0.7), 18 + (i % 3) * 14, 0, Math.PI * 2); c.stroke();
+    }
+    const fy = H * 0.74;
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, fy);
+    for (let x = 0; x <= W; x += W / 8) c.lineTo(x, fy + Math.sin(x * 0.02) * 8);
+    c.lineTo(W, H); c.closePath();
+    c.fillStyle = bg === 'blueFact' ? '#38BDF8' : (bg === 'emerald' ? '#10B981' : '#F7C9A2');
+    c.fill();
+    if (bg === 'purpleScalp') {
+      c.strokeStyle = '#1E110A'; c.lineWidth = Math.max(4, W * 0.011); c.lineCap = 'round';
+      for (let i = 1; i <= 7; i++) {
+        const hx = (W / 8) * i;
+        c.beginPath(); c.moveTo(hx, fy + 10);
+        c.quadraticCurveTo(hx + (i % 2 ? 9 : -9), fy - H * 0.06, hx + (i % 2 ? 14 : -14), fy - H * 0.13);
+        c.stroke();
+      }
+    }
+    return;
+  }
+  if (bg === 'village' || bg === 'farm') {
+    c.fillStyle = '#FDE047'; c.beginPath(); c.arc(W * 0.84, H * 0.16, W * 0.06, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4ADE80'; c.beginPath(); c.ellipse(W * 0.28, H * 0.7, W * 0.45, H * 0.18, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = bg === 'farm' ? '#16A34A' : '#D97706'; c.fillRect(0, H * 0.68, W, H * 0.32);
+    if (bg === 'village') {
+      c.fillStyle = '#FDE68A'; c.fillRect(W * 0.66, H * 0.48, W * 0.18, H * 0.2);
+      c.fillStyle = '#B45309'; c.beginPath(); c.moveTo(W * 0.64, H * 0.48); c.lineTo(W * 0.75, H * 0.34); c.lineTo(W * 0.86, H * 0.48); c.closePath(); c.fill();
+    }
+    return;
+  }
+  if (bg === 'classroom') {
+    c.fillStyle = '#14532D'; c.fillRect(W * 0.12, H * 0.14, W * 0.76, H * 0.38);
+    c.strokeStyle = '#92400E'; c.lineWidth = 6; c.strokeRect(W * 0.12, H * 0.14, W * 0.76, H * 0.38);
+    c.fillStyle = '#B45309'; c.fillRect(0, H * 0.74, W, H * 0.26);
+    return;
+  }
+  if (bg === 'cityNight') {
+    c.fillStyle = '#FEF08A'; c.beginPath(); c.arc(W * 0.8, H * 0.15, W * 0.05, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1E293B';
+    for (let i = 0; i < 6; i++) c.fillRect(i * (W / 6), H * (0.42 + (i % 3) * 0.08), W / 6 - 4, H * 0.4);
+    c.fillStyle = '#334155'; c.fillRect(0, H * 0.76, W, H * 0.24);
+  }
+}
+
+function drawBadge(c, U, lt, dur) {
+  const th = BADGE_THEMES[c.theme] || BADGE_THEMES.gold;
+  let txt = c.text || c.label || 'FACT';
+  if (c.type === 'counter') {
+    const n = Math.min(100, Math.max(1, Math.round(1 + 99 * Math.min(1, lt / Math.max(1, dur * 0.55)))));
+    txt = 'x' + n;
+  }
+  const fs = Math.round(U * (c.type === 'counter' ? 0.11 : 0.058));
+  ctx.font = `900 ${fs}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(txt).width;
+  const bw = Math.max(U * 0.34, tw + U * 0.14), bh = fs * 1.9;
+  rRect(ctx, -bw / 2, -bh / 2, bw, bh, c.type === 'pillBadge' ? bh / 2 : 18);
+  ctx.fillStyle = th.bg; ctx.fill();
+  ctx.lineWidth = Math.max(3, U * 0.009); ctx.strokeStyle = th.bd; ctx.stroke();
+  if (c.type === 'speechBubble') {
+    ctx.beginPath(); ctx.moveTo(-12, bh / 2 - 1); ctx.lineTo(0, bh / 2 + 18); ctx.lineTo(14, bh / 2 - 1);
+    ctx.fillStyle = th.bg; ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = th.tx; ctx.fillText(txt, 0, 1);
+}
+
+function drawProp(c, U, t) {
+  const s = U * 0.16;
+  if (c.type === 'media' && c.mediaId && importedMedia.has(c.mediaId)) {
+    ctx.drawImage(importedMedia.get(c.mediaId), -s * 1.4, -s * 1.4, s * 2.8, s * 2.8); return;
+  }
+  if (c.type === 'finger') {
+    ctx.fillStyle = '#F7C9A2'; ctx.strokeStyle = '#9A5B37'; ctx.lineWidth = 3;
+    rRect(ctx, -s * 0.28, -s * 1.6, s * 0.56, s * 2.1, s * 0.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFE4D0'; rRect(ctx, -s * 0.2, s * 0.05, s * 0.4, s * 0.36, s * 0.14); ctx.fill();
+  } else if (c.type === 'oilBottle') {
+    ctx.fillStyle = '#F59E0B'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 3;
+    rRect(ctx, -s * 0.42, -s * 0.85, s * 0.84, s * 1.4, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF3C7'; rRect(ctx, -s * 0.24, -s * 0.45, s * 0.48, s * 0.55, 8); ctx.fill();
+    ctx.fillStyle = '#B45309'; rRect(ctx, -s * 0.18, s * 0.55, s * 0.36, s * 0.32, 6); ctx.fill();
+    ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(0, s * 1.05 + ((t * 60) % 28), 7, 0, Math.PI * 2); ctx.fill();
+  } else if (c.type === 'shampoo') {
+    ctx.fillStyle = '#38BDF8'; ctx.strokeStyle = '#0369A1'; ctx.lineWidth = 3;
+    rRect(ctx, -s * 0.45, -s * 0.7, s * 0.9, s * 1.45, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#F8FAFC'; rRect(ctx, -s * 0.2, -s * 1.05, s * 0.4, s * 0.35, 6); ctx.fill();
+    ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(0, 0, s * 0.24, 0, Math.PI * 2); ctx.fill();
+  } else if (c.type === 'thermometer') {
+    ctx.fillStyle = '#E2E8F0'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+    rRect(ctx, -s * 0.18, -s * 1.1, s * 0.36, s * 1.8, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.arc(0, s * 0.72, s * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-s * 0.08, -s * 0.45, s * 0.16, s * 1.1);
+  } else if (c.type === 'questionMark') {
+    ctx.font = `900 ${Math.round(U * 0.26)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 8; ctx.strokeStyle = '#451A03'; ctx.strokeText('?', 0, 0);
+    ctx.fillStyle = '#FACC15'; ctx.fillText('?', 0, 0);
+  } else if (c.type === 'crossCard') {
+    ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#B45309'; ctx.lineWidth = 4;
+    rRect(ctx, -s, -s * 0.8, s * 2, s * 1.6, 16); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-s * 0.55, -s * 0.45); ctx.lineTo(s * 0.55, s * 0.45);
+    ctx.moveTo(s * 0.55, -s * 0.45); ctx.lineTo(-s * 0.55, s * 0.45); ctx.stroke();
+  }
+}
+
+function drawChar(c, U, t, mouthAmp) {
+  const s = U * 0.17, blink = (t % 3.2) > 3.08;
+  const open = mouthAmp > 0.06 ? mouthAmp : (c.expr === 'talking' ? 0.55 : 0);
+
+  if (c.type === 'fungus') {
+    const r = s * 0.78;
+    ctx.fillStyle = '#84CC16'; ctx.strokeStyle = '#365314'; ctx.lineWidth = 3.5;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, r * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (c.expr === 'party') {
+      ctx.fillStyle = '#F43F5E'; ctx.beginPath(); ctx.moveTo(-r * 0.45, -r * 0.72); ctx.lineTo(0, -r * 1.65); ctx.lineTo(r * 0.45, -r * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(0, -r * 1.65, r * 0.16, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fff';
+    [-r * 0.3, r * 0.3].forEach(ex => {
+      ctx.beginPath(); ctx.ellipse(ex, -r * 0.12, r * 0.2, blink ? 2 : r * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (!blink) { ctx.fillStyle = '#0F172A'; ctx.beginPath(); ctx.arc(ex, -r * 0.12, r * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; }
+    });
+    if (c.expr === 'evil') {
+      ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.52, -r * 0.4); ctx.lineTo(-r * 0.1, -r * 0.25);
+      ctx.moveTo(r * 0.52, -r * 0.4); ctx.lineTo(r * 0.1, -r * 0.25); ctx.stroke();
+    }
+    ctx.fillStyle = '#7F1D1D'; ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (open > 0.1) ctx.ellipse(0, r * 0.32, r * 0.26, r * (0.12 + open * 0.2), 0, 0, Math.PI * 2);
+    else ctx.arc(0, r * 0.24, r * 0.26, 0.15, Math.PI - 0.15);
+    ctx.fill(); ctx.stroke();
+    return;
+  }
+
+  // Indian 2D Characters (farmer, raju, meena, maa, teacher, police, doctor)
+  const pal = {
+    farmer:  { skin: '#D99B6C', shirt: '#F8FAFC', pants: '#92400E', hat: '#F59E0B' },
+    raju:    { skin: '#E5AE85', shirt: '#3B82F6', pants: '#1E3A8A', hat: null },
+    meena:   { skin: '#E5AE85', shirt: '#EC4899', pants: '#9D174D', hat: null },
+    maa:     { skin: '#DDA174', shirt: '#F43F5E', pants: '#BE123C', hat: null },
+    teacher: { skin: '#D99B6C', shirt: '#E2E8F0', pants: '#334155', hat: null },
+    police:  { skin: '#D99B6C', shirt: '#CA8A04', pants: '#854D0E', hat: '#713F12' },
+    doctor:  { skin: '#E5AE85', shirt: '#FFFFFF', pants: '#0284C7', hat: null }
+  }[c.type] || { skin: '#E5AE85', shirt: '#3B82F6', pants: '#1E3A8A', hat: null };
+
+  ctx.lineWidth = 3; ctx.strokeStyle = '#1E293B';
+  ctx.fillStyle = pal.pants;
+  rRect(ctx, -s * 0.32, s * 0.34, s * 0.24, s * 0.72, 8); ctx.fill(); ctx.stroke();
+  rRect(ctx,  s * 0.08, s * 0.34, s * 0.24, s * 0.72, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = pal.shirt;
+  rRect(ctx, -s * 0.44, -s * 0.42, s * 0.88, s * 0.84, 14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = pal.skin;
+  ctx.beginPath(); ctx.arc(0, -s * 0.82, s * 0.44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (pal.hat) {
+    ctx.fillStyle = pal.hat;
+    ctx.beginPath(); ctx.ellipse(0, -s * 1.18, s * 0.46, s * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = '#0F172A';
+  [-s * 0.15, s * 0.15].forEach(ex => {
+    ctx.beginPath(); ctx.ellipse(ex, -s * 0.86, s * 0.06, blink ? 1.5 : s * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = '#991B1B';
+  ctx.beginPath();
+  if (open > 0.1) ctx.ellipse(0, -s * 0.65, s * 0.12, s * (0.04 + open * 0.1), 0, 0, Math.PI * 2);
+  else ctx.arc(0, -s * 0.68, s * 0.12, 0.2, Math.PI - 0.2);
+  ctx.fill();
+}
+
+function drawSubtitle(c, W, U) {
+  const txt = c.text || ''; if (!txt) return;
+  const fs = Math.round(U * 0.052);
+  ctx.font = `800 ${fs}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const words = txt.split(' '), lines = []; let line = '';
+  for (const w of words) {
+    if (ctx.measureText(line + w).width > W * 0.84 && line) { lines.push(line.trim()); line = w + ' '; }
+    else line += w + ' ';
+  }
+  if (line.trim()) lines.push(line.trim());
+  const lh = fs * 1.32, bh = lines.length * lh + 18, bw = Math.min(W * 0.92, W * 0.86);
+  rRect(ctx, -bw / 2, -bh / 2, bw, bh, 14);
+  ctx.fillStyle = 'rgba(11,13,19,0.82)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,229,255,0.55)'; ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  lines.forEach((l, i) => ctx.fillText(l, 0, -bh / 2 + 12 + lh * (i + 0.45)));
+}
+
+function drawVFX(type, W, H, t) {
+  ctx.save();
+  if (type === 'confetti') {
+    for (const p of SEEDS) {
+      ctx.fillStyle = p.col;
+      ctx.fillRect((p.s * 3.1 + Math.sin(t * 2 + p.i) * 24) % W, (t * 145 + p.s * 6) % H, 10, 6);
+    }
+  } else if (type === 'foam') {
+    ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      ctx.beginPath(); ctx.arc((i + 0.5) * (W / 12), H * 0.72 + Math.sin(t * 3 + i) * 5, 22 + (i % 3) * 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  } else if (type === 'oilDrops') {
+    ctx.fillStyle = '#FACC15';
+    for (let i = 0; i < 8; i++) {
+      ctx.beginPath(); ctx.arc(W * (0.25 + (i % 5) * 0.12), (t * 170 + i * 115) % H, 7, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (type === 'snow') {
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    for (const p of SEEDS) {
+      ctx.beginPath(); ctx.arc((p.s * 4 + Math.sin(t + p.i) * 18) % W, (t * 75 + p.s * 7) % H, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (type === 'sparkles') {
+    ctx.fillStyle = '#FDE047';
+    for (let i = 0; i < 10; i++) {
+      ctx.beginPath(); ctx.arc((i * 117) % W, (i * 163) % (H * 0.8), 2 + Math.abs(Math.sin(t * 5 + i)) * 5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function renderFrame(t) {
+  const W = canvas.width, H = canvas.height, U = Math.min(W, H);
+  ctx.save();
+  const cam = state.project.camera || { zoom: 1, panX: 0, panY: 0 };
+  let shakeX = 0, shakeY = 0;
+  for (let i = 0; i < state.project.clips.length; i++) {
+    const c = state.project.clips[i];
+    if (c.track === 'vfx' && c.type === 'shake' && t >= c.start && t <= c.end) {
+      shakeX = Math.sin(t * 55) * 7; shakeY = Math.cos(t * 48) * 7;
+    }
+  }
+  if (cam.zoom !== 1 || cam.panX || cam.panY || shakeX || shakeY) {
+    ctx.translate(W / 2 + cam.panX * W * 0.25 + shakeX, H / 2 + cam.panY * H * 0.25 + shakeY);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-W / 2, -H / 2);
+  }
+
+  const sc = getSceneAt(t);
+  drawCachedBG(sc.bg, W, H);
+
+  const mouthAmp = getMouthAmp(t);
+  const order = ['props', 'chars', 'badges', 'text'];
+  for (let oi = 0; oi < order.length; oi++) {
+    const tr = order[oi];
+    for (let i = 0; i < state.project.clips.length; i++) {
+      const c = state.project.clips[i];
+      if (c.track !== tr || t < c.start || t > c.end) continue;
+      const p = getPose(c, t, W, H);
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.cx, p.cy);
+      if (p.rot) ctx.rotate(p.rot);
+      if (p.sc !== 1) ctx.scale(p.sc, p.sc);
+      if (tr === 'badges') drawBadge(c, U, p.lt, p.dur);
+      else if (tr === 'props') drawProp(c, U, t);
+      else if (tr === 'chars') drawChar(c, U, t, mouthAmp);
+      else if (tr === 'text') drawSubtitle(c, W, U);
+      ctx.restore();
+
+      if (c.id === state.selectedId && c.path && c.path.length > 1) {
+        ctx.save(); ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        c.path.forEach((pt, idx) => idx ? ctx.lineTo(pt.x * W, pt.y * H) : ctx.moveTo(pt.x * W, pt.y * H));
+        ctx.stroke(); ctx.restore();
+      }
+      if (c.id === state.selectedId && !exportRecorder) {
+        ctx.save(); ctx.strokeStyle = siteCfg.accent || '#00E5FF'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+        const bw = U * 0.34 * (c.scale || 1), bh = U * 0.26 * (c.scale || 1);
+        ctx.strokeRect(p.cx - bw / 2, p.cy - bh / 2, bw, bh);
+        ctx.restore();
+      }
+    }
+  }
+
+  for (let i = 0; i < state.project.clips.length; i++) {
+    const c = state.project.clips[i];
+    if (c.track === 'vfx' && c.type !== 'shake' && t >= c.start && t <= c.end) drawVFX(c.type, W, H, t);
+  }
+
+  const el = t - sc.start;
+  if (sc.start > 0 && el < 0.35 && sc.trans !== 'none') {
+    const tp = 1 - el / 0.35;
+    if (sc.trans === 'fade') { ctx.fillStyle = `rgba(11,13,19,${tp})`; ctx.fillRect(0, 0, W, H); }
+    else if (sc.trans === 'slide') { ctx.fillStyle = '#0B0D13'; ctx.fillRect(0, 0, W * tp, H); }
+    else if (sc.trans === 'zoom') { ctx.strokeStyle = `rgba(0,229,255,${tp})`; ctx.lineWidth = 16 * tp; ctx.strokeRect(0, 0, W, H); }
+  }
+
+  if (siteCfg.watermark && siteCfg.watermark.trim()) {
+    ctx.save();
+    ctx.font = `800 ${Math.max(12, Math.round(U * 0.032))}px system-ui, sans-serif`;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(siteCfg.watermark.trim(), W - 11, H - 9);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(siteCfg.watermark.trim(), W - 12, H - 10);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ==================== CANVAS DRAG & MOTION PATH ==================== */
+canvas.addEventListener('pointerdown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const nx = (e.clientX - rect.left) / rect.width, ny = (e.clientY - rect.top) / rect.height;
+  if (state.pathMode && state.selectedId) {
+    const c = state.project.clips.find(x => x.id === state.selectedId);
+    if (c) { saveUndo(); c.path = [{ x: nx, y: ny }]; state.dragging = true; canvas.setPointerCapture(e.pointerId); return; }
+  }
+  const vis = state.project.clips.filter(c => c.track !== 'voice' && c.track !== 'vfx' && state.currentTime >= c.start && state.currentTime <= c.end).reverse();
+  const hit = vis.find(c => Math.abs(nx - (c.x ?? 0.5)) < 0.18 * (c.scale || 1) && Math.abs(ny - (c.y ?? 0.5)) < 0.14 * (c.scale || 1));
+  if (hit) {
+    selectClip(hit.id, false); state.dragging = true;
+    state.dragOff = { x: nx - hit.x, y: ny - hit.y };
+    canvas.setPointerCapture(e.pointerId);
+  } else {
+    state.selectedId = null; state.selectedSceneId = null;
+    updateQuickBar(); renderTimeline(); renderFrame(state.currentTime);
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.dragging || !state.selectedId) return;
+  const rect = canvas.getBoundingClientRect();
+  const nx = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+  const ny = Math.max(0.02, Math.min(0.98, (e.clientY - rect.top) / rect.height));
+  const c = state.project.clips.find(x => x.id === state.selectedId);
+  if (!c) return;
+  if (state.pathMode) {
+    c.path = c.path || [];
+    const last = c.path[c.path.length - 1];
+    if (!last || Math.hypot(nx - last.x, ny - last.y) > 0.02) { c.path.push({ x: nx, y: ny }); renderFrame(state.currentTime); }
+  } else {
+    c.x = nx - state.dragOff.x; c.y = ny - state.dragOff.y; renderFrame(state.currentTime);
+  }
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (state.dragging) { state.dragging = false; safeSet(STORE_KEY, JSON.stringify(state.project)); }
+});
+
+/* ==================== 60FPS SCRUBBABLE TIMELINE ==================== */
+function renderTimeline() {
+  const totalW = Math.max(window.innerWidth - LABEL_W, Math.ceil(state.project.duration * state.pxPerSec) + 80);
+  document.getElementById('timelineInner').style.width = (LABEL_W + totalW) + 'px';
+
+  const ruler = document.getElementById('timeRuler');
+  ruler.innerHTML = '';
+  for (let s = 0; s <= Math.ceil(state.project.duration); s++) {
+    const d = document.createElement('div');
+    d.className = 'ruler-tick'; d.style.left = (s * state.pxPerSec) + 'px'; d.textContent = s + 's';
+    ruler.appendChild(d);
+  }
+
+  const cont = document.getElementById('tracksContainer');
+  cont.innerHTML = '';
+  TRACKS.forEach(tr => {
+    const row = document.createElement('div'); row.className = 'track-row';
+    const lbl = document.createElement('div'); lbl.className = 'track-label-col';
+    if (tr.id === 'voice') {
+      lbl.innerHTML = `<button class="voice-add-mini" onclick="openDrawer('audio')">+Voice</button>`;
+    } else {
+      lbl.textContent = tr.label;
+    }
+    row.appendChild(lbl);
+    const lane = document.createElement('div'); lane.className = 'track-lane';
+
+    if (tr.id === 'scenes') {
+      state.project.scenes.forEach(sc => {
+        const el = document.createElement('div');
+        el.className = 'clip-block' + (sc.id === state.selectedSceneId ? ' clip-selected' : '');
+        el.style.left = (sc.start * state.pxPerSec) + 'px';
+        el.style.width = Math.max(24, (sc.end - sc.start) * state.pxPerSec - 2) + 'px';
+        el.style.background = tr.bg; el.style.borderColor = tr.bd;
+        el.textContent = sc.name;
+        el.onclick = () => selectScene(sc.id);
+        lane.appendChild(el);
+      });
+    } else {
+      state.project.clips.filter(c => c.track === tr.id).forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'clip-block' + (c.id === state.selectedId ? ' clip-selected' : '');
+        el.style.left = (c.start * state.pxPerSec) + 'px';
+        el.style.width = Math.max(24, (c.end - c.start) * state.pxPerSec) + 'px';
+        el.style.background = tr.bg; el.style.borderColor = tr.bd;
+        el.textContent = c.label || c.text || c.type;
+        el.onclick = (ev) => { ev.stopPropagation(); selectClip(c.id, true); };
+        lane.appendChild(el);
+      });
+    }
+    row.appendChild(lane);
+    cont.appendChild(row);
+  });
+  updatePlayhead(true);
+}
+
+function setupScrubbing() {
+  const ruler = document.getElementById('timeRuler');
+  const handle = document.getElementById('playheadHandle');
+  const scrollEl = document.getElementById('timelineScroll');
+  const apply = () => {
+    scrubQueued = false;
+    const r = scrollEl.getBoundingClientRect();
+    const x = (pendingScrubX - r.left) + scrollEl.scrollLeft - LABEL_W;
+    state.currentTime = Math.max(0, Math.min(state.project.duration, x / state.pxPerSec));
+    updatePlayhead(true); renderFrame(state.currentTime);
+    fpsBadgeEl.textContent = 'SCRUB • 60FPS';
+  };
+  const queue = (cx) => { pendingScrubX = cx; if (!scrubQueued) { scrubQueued = true; requestAnimationFrame(apply); } };
+  [ruler, handle].forEach(el => {
+    el.addEventListener('pointerdown', (e) => {
+      if (state.isPlaying) stopPlay();
+      el.setPointerCapture(e.pointerId); queue(e.clientX);
+      const mv = (me) => queue(me.clientX);
+      const up = () => {
+        el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up);
+        fpsBadgeEl.textContent = `READY • ${state.targetFps}FPS`;
+      };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+    });
+  });
+}
+
+function updatePlayhead(force = false) {
+  playheadEl.style.transform = `translate3d(${LABEL_W + state.currentTime * state.pxPerSec}px, 0, 0)`;
+  const now = performance.now();
+  if (force || now - lastUiMs >= 100) {
+    lastUiMs = now;
+    const f = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+    timeDisplayEl.textContent = `${f(state.currentTime)} / ${f(state.project.duration)}`;
+  }
+}
+
+function selectClip(id, openSheet) {
+  state.selectedId = id; state.selectedSceneId = null;
+  const c = state.project.clips.find(x => x.id === id);
+  if (c && (state.currentTime < c.start || state.currentTime > c.end)) state.currentTime = c.start + 0.05;
+  updateQuickBar(); renderTimeline(); renderFrame(state.currentTime);
+  if (openSheet) openDrawer('edit');
+  else if (state.drawerTab === 'edit') renderDrawer();
+}
+
+function selectScene(id) {
+  state.selectedSceneId = id; state.selectedId = null;
+  const sc = state.project.scenes.find(x => x.id === id);
+  if (sc) state.currentTime = sc.start + 0.05;
+  updateQuickBar(); renderTimeline(); renderFrame(state.currentTime);
+  openDrawer('edit');
+}
+
+function updateQuickBar() {
+  const c = state.project.clips.find(x => x.id === state.selectedId);
+  const qb = document.getElementById('quickBar');
+  qb.classList.toggle('show', !!c && c.track !== 'voice' && c.track !== 'vfx');
+  if (c) document.getElementById('qbVoice').style.display = c.track === 'text' ? 'inline-block' : 'none';
+}
+
+/* ==================== TRUE 60FPS PLAYBACK + MASTER AUDIO CLOCK ==================== */
+function togglePlay() { state.isPlaying ? stopPlay() : startPlay(); }
+
+function startPlay() {
+  const ac = getAudioCtx();
+  if (state.currentTime >= state.project.duration - 0.1) state.currentTime = 0;
+  state.isPlaying = true;
+  spokenFallbackIds.clear();
+  playTimelineStart = state.currentTime;
+  playAudioStart = ac.currentTime;
+  lastRenderMs = 0; fpsFrames = 0; fpsLastSample = performance.now();
+  document.getElementById('playSvg').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  scheduleVoices(state.currentTime, null, playAudioStart);
+  startBgm();
+  requestAnimationFrame(tickPlay);
+}
+
+function stopPlay() {
+  state.isPlaying = false;
+  document.getElementById('playSvg').innerHTML = '<polygon points="6,4 20,12 6,20"/>';
+  fpsBadgeEl.textContent = `READY • ${state.targetFps}FPS`;
+  stopAudio(); stopBgm(); updatePlayhead(true);
+}
+
+function tickPlay(now) {
+  if (!state.isPlaying) return;
+  requestAnimationFrame(tickPlay);
+  if (state.targetFps === 30 && now - lastRenderMs < 32) return;
+  lastRenderMs = now;
+
+  fpsFrames++;
+  if (now - fpsLastSample >= 500) {
+    measuredFps = Math.round((fpsFrames * 1000) / (now - fpsLastSample));
+    fpsBadgeEl.textContent = `${measuredFps} FPS`;
+    fpsFrames = 0; fpsLastSample = now;
+  }
+
+  const ac = getAudioCtx();
+  state.currentTime = playTimelineStart + (ac.currentTime - playAudioStart);
+  if (state.currentTime >= state.project.duration) {
+    state.currentTime = 0; stopPlay(); updatePlayhead(true); renderFrame(0); return;
+  }
+
+  state.project.clips.forEach(c => {
+    if (c.track === 'voice' && c.type === 'ttsFallback' && !spokenFallbackIds.has(c.id) && state.currentTime >= c.start && state.currentTime <= c.end) {
+      spokenFallbackIds.add(c.id); speakNative(c.text);
+    }
+  });
+
+  updatePlayhead(false);
+  renderFrame(state.currentTime);
+}
+
+function stopAudio() {
+  activeSources.forEach(s => { try { s.stop(); s.disconnect(); } catch (e) {} });
+  activeSources = [];
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+function scheduleVoices(fromT, destNode = null, clockBase = null) {
+  stopAudio();
+  const ac = getAudioCtx();
+  const base = clockBase !== null ? clockBase : ac.currentTime;
+  const syncSec = (state.syncOffsetMs || 0) / 1000;
+  const target = destNode || voiceChainIn;
+
+  state.project.clips.filter(c => c.track === 'voice' && c.end > fromT).forEach(vc => {
+    const entry = audioBank.get(vc.id);
+    if (!entry || !entry.buffer) return;
+    const src = ac.createBufferSource();
+    src.buffer = entry.buffer;
+    src.playbackRate.value = vc.pitch || 1.0;
+    const g = ac.createGain(); g.gain.value = vc.vol ?? 1.0;
+    src.connect(g); g.connect(target);
+    const delay = Math.max(0, (vc.start - fromT) + syncSec);
+    const offset = Math.max(0, (fromT - vc.start) - (syncSec < 0 ? syncSec : 0));
+    src.start(base + delay, offset);
+    activeSources.push(src);
+  });
+}
+
+/* ==================== GEMINI 2.5 FLASH TTS + CLEAN FALLBACK ==================== */
+async function fetchGeminiTTS(text, voiceId) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(getApiKey())}`;
+  const payload = {
+    contents: [{ parts: [{ text: `Speak clearly and naturally in Hindi: ${text}` }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceId || 'Charon' } } }
+    },
+    model: 'gemini-2.5-flash-preview-tts'
+  };
+  let delay = 1000;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const part = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!part?.data) throw new Error('No audio');
+      const bin = atob(part.data), bytes = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+      const pcm = new Int16Array(bytes.buffer);
+      const sr = parseInt((part.mimeType || '').match(/rate=(\d+)/)?.[1] || '24000', 10);
+      const ac = getAudioCtx();
+      const ab = ac.createBuffer(1, pcm.length, sr);
+      const ch = ab.getChannelData(0);
+      for (let j = 0; j < pcm.length; j++) ch[j] = pcm[j] / 32768;
+      return ab;
+    } catch (e) {
+      if (i === 2) throw e;
+      await new Promise(r => setTimeout(r, delay)); delay *= 2;
+    }
+  }
+}
+
+function speakNative(text) {
+  if (!window.speechSynthesis) return showToast('Speech unavailable');
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'hi-IN'; u.rate = 1.02;
+  const hi = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('hi'));
+  if (hi) u.voice = hi;
+  window.speechSynthesis.speak(u);
+}
+
+function playBuffer(ab, pitch = 1.0) {
+  const ac = getAudioCtx(); stopAudio();
+  const src = ac.createBufferSource(); src.buffer = ab; src.playbackRate.value = pitch;
+  src.connect(voiceChainIn); src.start(); activeSources.push(src);
+}
+
+async function testVoice(voiceId, text) {
+  const sample = text || 'नमस्ते दोस्तों! टूनमेकर एआई में आपका स्वागत है।';
+  showToast('🔊 Testing ' + voiceId + '...');
+  try { playBuffer(await fetchGeminiTTS(sample, voiceId)); }
+  catch (e) { speakNative(sample); }
+}
+
+async function convertTextToVoice(clipId) {
+  const c = state.project.clips.find(x => x.id === clipId);
+  if (!c || !c.text) return showToast('Write Hindi text first');
+  const vid = c.voiceId || siteCfg.defaultVoice || 'Charon';
+  showToast('🎙️ Generating clear Hindi voice...');
+  const id = 'voice_' + c.id;
+  try {
+    const ab = await fetchGeminiTTS(c.text, vid);
+    saveUndo();
+    audioBank.set(id, { buffer: ab, envelope: makeEnvelope(ab) });
+    const dur = Math.max(1.2, Math.min(state.project.duration - c.start, ab.duration));
+    c.end = Math.max(c.end, c.start + dur);
+    state.project.clips = state.project.clips.filter(x => x.id !== id);
+    state.project.clips.push({ id, track: 'voice', type: 'aiVoice', label: `🎙️ ${vid}: ${c.text.slice(0, 12)}`, text: c.text, voiceId: vid, start: c.start, end: c.start + dur, vol: 1.0, pitch: 1.0 });
+    renderTimeline(); playBuffer(ab);
+    showToast('✅ Clear voice added to VOICE track!');
+  } catch (e) {
+    saveUndo();
+    state.project.clips = state.project.clips.filter(x => x.id !== id);
+    state.project.clips.push({ id, track: 'voice', type: 'ttsFallback', label: `🗣️ Hindi TTS: ${c.text.slice(0, 12)}`, text: c.text, voiceId: vid, start: c.start, end: c.end, vol: 1.0, pitch: 1.0 });
+    renderTimeline(); speakNative(c.text);
+    showToast('✅ Synced Native Hindi Voice!');
+  }
+}
+
+async function generateAllVoices() {
+  const texts = state.project.clips.filter(c => c.track === 'text' && c.text);
+  if (!texts.length) return showToast('No text clips found');
+  for (const t of texts) await convertTextToVoice(t.id);
+}
+
+/* ==================== MIC, 12 MICRO-SFX & AUTO-DUCK BGM ==================== */
+async function toggleMic() {
+  if (isRecordingMic && micRecorder) { micRecorder.stop(); isRecordingMic = false; renderDrawer(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micChunks = []; micRecorder = new MediaRecorder(stream);
+    micRecorder.ondataavailable = e => { if (e.data.size) micChunks.push(e.data); };
+    micRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const ab = await getAudioCtx().decodeAudioData(await new Blob(micChunks, { type: 'audio/webm' }).arrayBuffer());
+      saveUndo();
+      const id = uid('mic');
+      audioBank.set(id, { buffer: ab, envelope: makeEnvelope(ab) });
+      state.project.clips.push({ id, track: 'voice', type: 'mic', label: '🎤 Mic Voice', start: state.currentTime, end: Math.min(state.project.duration, state.currentTime + ab.duration / state.micPitch), vol: 1.0, pitch: state.micPitch });
+      renderTimeline(); playBuffer(ab, state.micPitch);
+      showToast('✅ Mic voice added!');
+    };
+    micRecorder.start(); isRecordingMic = true; renderDrawer();
+    showToast('🔴 Recording... Tap again to stop');
+  } catch (e) { showToast('Mic permission unavailable'); }
+}
+
+function playSFX(type) {
+  const ac = getAudioCtx(), now = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.connect(g); g.connect(sfxGain);
+  const map = {
+    pop: [240, 720, 0.09, 'sine'], whoosh: [520, 110, 0.22, 'sine'], ding: [1046, 1046, 0.35, 'sine'],
+    boing: [160, 520, 0.26, 'triangle'], bubbles: [480, 960, 0.14, 'sine'], party: [360, 680, 0.3, 'sawtooth'],
+    impact: [140, 45, 0.18, 'triangle'], sparkle: [880, 1760, 0.2, 'sine'], drop: [780, 320, 0.12, 'sine'],
+    bell: [920, 920, 0.4, 'sine'], swoosh: [220, 880, 0.18, 'sine'], clap: [400, 120, 0.08, 'square']
+  }[type] || [300, 600, 0.1, 'sine'];
+  o.type = map[3]; o.frequency.setValueAtTime(map[0], now);
+  o.frequency.exponentialRampToValueAtTime(map[1], now + map[2]);
+  g.gain.setValueAtTime(0.3, now); g.gain.exponentialRampToValueAtTime(0.005, now + map[2] + 0.02);
+  o.start(now); o.stop(now + map[2] + 0.03);
+}
+
+function startBgm() {
+  stopBgm();
+  if (!state.project.audio.bgm || state.project.audio.bgm === 'none') return;
+  const notes = state.project.audio.bgm === 'happy' ? [261, 329, 392, 523] : [220, 261, 329, 293];
+  let i = 0;
+  bgmTimer = setInterval(() => {
+    if (!state.isPlaying) return;
+    const ac = getAudioCtx(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = notes[i++ % notes.length];
+    const duck = getMouthAmp(state.currentTime) > 0.05 ? 0.28 : 1.0;
+    g.gain.setValueAtTime(0.1 * duck, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.42);
+    o.connect(g); g.connect(bgmGain); o.start(); o.stop(ac.currentTime + 0.44);
+  }, 480);
+}
+function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+
+/* ==================== DRAWER UI ==================== */
+function openDrawer(tab, sub = null) {
+  state.drawerTab = tab;
+  if (tab === 'presets' && sub) state.presetSub = sub;
+  document.getElementById('drawer').classList.add('open');
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  renderDrawer();
+}
+
+function closeDrawer() {
+  state.drawerTab = null;
+  document.getElementById('drawer').classList.remove('open');
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+}
+
+function renderDrawer() {
+  const title = document.getElementById('drawerTitle');
+  const body = document.getElementById('drawerBody');
+  if (!state.drawerTab) return;
+
+  if (state.drawerTab === 'presets') {
+    title.textContent = '📦 Presets & Assets';
+    const tabs = [['badges','Badges & Bubbles'],['widgets','Widgets'],['chars','Mascots & Chars'],['bgs','Backgrounds'],['gallery','Gallery']];
+    let h = `<div class="tab-row">${tabs.map(([k,l]) => `<button class="sub-tab ${state.presetSub===k?'active':''}" onclick="state.presetSub='${k}';renderDrawer()">${l}</button>`).join('')}</div>`;
+    if (state.presetSub === 'badges') {
+      h += `<div class="grid-2">
+        <button class="card-btn" onclick="addClip('badges','pillBadge',{text:'NEW FACT',theme:'gold',y:0.11})">🏷️ Gold Pill Badge</button>
+        <button class="card-btn" onclick="addClip('badges','pillBadge',{text:'DID YOU KNOW?',theme:'cyan',y:0.11})">🔵 Cyan Pill Badge</button>
+        <button class="card-btn" onclick="addClip('badges','pillBadge',{text:'STILL THERE?',theme:'coral',y:0.11})">🔴 Coral Pill Badge</button>
+        <button class="card-btn" onclick="addClip('badges','speechBubble',{text:'FREE PARTY!',theme:'white',y:0.44})">💬 Speech Bubble</button>
+        <button class="card-btn" style="grid-column:span 2;border-color:var(--violet);" onclick="addClip('text','subtitle',{text:'नया हिंदी डायलॉग लिखें!',voiceId:siteCfg.defaultVoice,y:0.85})">📝 + Add Hindi Subtitle Text</button>
+      </div>`;
+    } else if (state.presetSub === 'widgets') {
+      h += `<div class="grid-2">
+        <button class="card-btn" onclick="addClip('badges','counter',{text:'x100',theme:'white',y:0.34})">🔢 Counter x1→x100</button>
+        <button class="card-btn" onclick="addClip('props','finger',{label:'Finger Pointer',y:0.44})">👆 Finger Pointer</button>
+        <button class="card-btn" onclick="addClip('props','oilBottle',{label:'Oil Bottle',y:0.30})">🫗 Oil Bottle</button>
+        <button class="card-btn" onclick="addClip('props','shampoo',{label:'Shampoo Bottle',y:0.38})">🧴 Shampoo Bottle</button>
+        <button class="card-btn" onclick="addClip('props','thermometer',{label:'Thermometer',y:0.42})">🌡️ Thermometer</button>
+        <button class="card-btn" onclick="addClip('props','questionMark',{label:'Question ?'})">❓ Question Mark</button>
+        <button class="card-btn" onclick="addClip('props','crossCard',{label:'Red Cross Card'})">❌ Red Cross Card</button>
+      </div>`;
+    } else if (state.presetSub === 'chars') {
+      const cs = [['fungus','🦠 Fungus Mascot','happy'],['fungus','🎉 Party Fungus','party'],['farmer','👨‍🌾 Farmer','happy'],['raju','👦 Raju Boy','happy'],['meena','👧 Meena Girl','happy'],['maa','👩 Saree Maa','happy'],['teacher','👨‍🏫 Teacher','happy'],['police','👮 Police','happy'],['doctor','👨‍⚕️ Doctor','happy']];
+      h += `<div class="grid-2">${cs.map(([t,l,ex]) => `<button class="card-btn" onclick="addClip('chars','${t}',{label:'${l}',expr:'${ex}',y:0.65})">${l}</button>`).join('')}</div>`;
+    } else if (state.presetSub === 'bgs') {
+      const bgs = [['purpleScalp','🟣 Purple Bokeh Scalp'],['blueFact','🔵 Blue Fact Studio'],['emerald','🟢 Emerald Studio'],['village','🏡 Indian Village'],['classroom','🏫 Classroom'],['farm','🌾 Green Farm'],['cityNight','🌃 City Night']];
+      h += `<div class="grid-2">${bgs.map(([id,l]) => `<button class="card-btn" onclick="setBg('${id}')">${l}</button>`).join('')}</div>`;
+    } else {
+      h += `<div class="card">
+        <div class="field-label">Upload Photo, Video or Audio from Phone</div>
+        <div class="grid-2">
+          <button class="btn-full btn-primary" onclick="state.galleryMode='overlay';document.getElementById('galleryInput').click()">🖼️ Add Overlay / Audio</button>
+          <button class="btn-full" style="background:var(--bg);border:1px solid var(--border);" onclick="state.galleryMode='bg';document.getElementById('galleryInput').click()">🌄 Set Background</button>
+        </div>
+      </div>`;
+    }
+    body.innerHTML = h;
+    return;
+  }
+
+  if (state.drawerTab === 'edit') {
+    if (state.selectedSceneId) {
+      const sc = state.project.scenes.find(x => x.id === state.selectedSceneId);
+      if (sc) {
+        title.textContent = '🎬 Scene: ' + sc.name;
+        body.innerHTML = `<div class="card">
+          <div class="field-label">Background</div>
+          <div class="chip-row">${['purpleScalp','blueFact','emerald','village','classroom','farm','cityNight'].map(b=>`<button class="chip ${sc.bg===b?'active':''}" onclick="setBg('${b}');renderDrawer()">${b}</button>`).join('')}</div>
+          <div class="field-label">Transition</div>
+          <div class="chip-row">${['fade','slide','zoom','none'].map(tr=>`<button class="chip ${sc.trans===tr?'active':''}" onclick="scSet('${sc.id}','trans','${tr}')">${tr}</button>`).join('')}</div>
+        </div>`;
+        return;
+      }
+    }
+    const c = state.project.clips.find(x => x.id === state.selectedId);
+    if (!c) { title.textContent = '🎛️ Edit'; body.innerHTML = `<div style="text-align:center;padding:18px;color:var(--muted);">Single-tap any clip on the <b>Timeline</b> or <b>Stage</b> to edit it.</div>`; return; }
+    title.textContent = '🎛️ Edit: ' + (c.label || c.type);
+    let h = '';
+
+    if (c.track === 'text' || c.track === 'badges') {
+      h += `<div class="card">
+        <div class="field-label">Edit Text / Hindi Dialogue</div>
+        <textarea rows="2" class="input-box" oninput="setClipProp('text',this.value)">${c.text || ''}</textarea>`;
+      if (c.track === 'text') {
+        h += `<div class="field-label" style="color:var(--accent);">6 Crystal-Clear Hindi AI Voices</div>
+        <div class="grid-2">${VOICES.map(v => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 6px;border-radius:8px;background:var(--bg);border:1px solid ${(c.voiceId||'Charon')===v.id?'var(--accent)':'var(--border)'};">
+            <button style="text-align:left;flex:1;overflow:hidden;" onclick="setClipProp('voiceId','${v.id}');renderDrawer()">
+              <div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v.name}</div>
+              <div style="font-size:9px;color:var(--muted);">${v.desc}</div>
+            </button>
+            <button style="width:24px;height:24px;border-radius:50%;background:var(--card);color:var(--accent);font-size:10px;margin-left:4px;" onclick="testVoice('${v.id}','${(c.text||'').replace(/'/g,'')}')">▶</button>
+          </div>`).join('')}</div>
+        <button class="btn-full btn-primary" onclick="convertTextToVoice('${c.id}')">🎙️ Text ko Voice me Badlo</button>`;
+      } else {
+        h += `<div class="chip-row">${Object.keys(BADGE_THEMES).map(k=>`<button class="chip ${c.theme===k?'active':''}" onclick="setClipProp('theme','${k}');renderDrawer()">${k}</button>`).join('')}</div>`;
+      }
+      h += `</div>`;
+    }
+
+    if (c.track === 'voice') {
+      h += `<div class="card">
+        <div class="field-label">Volume (${Math.round((c.vol ?? 1) * 100)}%)</div>
+        <input type="range" min="0" max="1.5" step="0.05" value="${c.vol ?? 1}" oninput="setClipProp('vol',parseFloat(this.value));renderDrawer()">
+        <div class="field-label">Audio Sync Offset (${state.syncOffsetMs}ms)</div>
+        <input type="range" min="-300" max="300" step="20" value="${state.syncOffsetMs}" oninput="state.syncOffsetMs=parseInt(this.value);renderDrawer()">
+        <button class="btn-full" style="background:var(--coral);color:#fff;" onclick="deleteSelected()">Delete Voice Clip</button>
+      </div>`;
+      body.innerHTML = h; return;
+    }
+
+    if (c.track === 'chars') {
+      h += `<div class="card"><div class="field-label">Expression</div><div class="chip-row">${['happy','evil','party','talking'].map(e=>`<button class="chip ${c.expr===e?'active':''}" onclick="setClipProp('expr','${e}');renderDrawer()">${e}</button>`).join('')}</div></div>`;
+    }
+
+    if (c.track !== 'vfx') {
+      h += `<div class="card grid-2">
+        <div><div class="field-label">Scale (${(c.scale??1).toFixed(2)})</div><input type="range" min="0.3" max="2.2" step="0.05" value="${c.scale??1}" oninput="setClipProp('scale',parseFloat(this.value))"></div>
+        <div><div class="field-label">Rotate (${Math.round(c.rot??0)}°)</div><input type="range" min="-180" max="180" step="2" value="${c.rot??0}" oninput="setClipProp('rot',parseFloat(this.value))"></div>
+        <div><div class="field-label">Opacity (${Math.round((c.opacity??1)*100)}%)</div><input type="range" min="0.1" max="1" step="0.05" value="${c.opacity??1}" oninput="setClipProp('opacity',parseFloat(this.value))"></div>
+        <div><div class="field-label">Easing</div><div class="chip-row">${['spring','smooth','bounce'].map(ea=>`<button class="chip ${(c.ease||'spring')===ea?'active':''}" onclick="setClipProp('ease','${ea}');renderDrawer()">${ea}</button>`).join('')}</div></div>
+        <div style="grid-column:span 2;"><div class="field-label">Animation</div><div class="chip-row">${['pop','slide','bounce','float','none'].map(a=>`<button class="chip ${c.anim===a?'active':''}" onclick="setClipProp('anim','${a}');renderDrawer()">${a}</button>`).join('')}</div></div>
+      </div>`;
+    }
+
+    h += `<div class="card">
+      <div class="field-label">Trim Timing (${c.start.toFixed(1)}s – ${c.end.toFixed(1)}s)</div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn-pill" style="flex:1" onclick="trimClip(-0.5,0)">Start −</button>
+        <button class="btn-pill" style="flex:1" onclick="trimClip(0.5,0)">Start +</button>
+        <button class="btn-pill" style="flex:1" onclick="trimClip(0,-0.5)">End −</button>
+        <button class="btn-pill" style="flex:1" onclick="trimClip(0,0.5)">End +</button>
+      </div>
+      <div style="display:flex;gap:5px;margin-top:4px;">
+        <button class="btn-pill btn-gold" style="flex:1" onclick="setPathMode(true)">✍️ Draw Path</button>
+        <button class="btn-pill" onclick="duplicateSelected()">Copy</button>
+        <button class="btn-pill" style="color:var(--coral)" onclick="deleteSelected()">Delete</button>
+      </div>
+    </div>`;
+    body.innerHTML = h;
+    return;
+  }
+
+  if (state.drawerTab === 'audio') {
+    title.textContent = '🎙️ Clear Hindi Audio Studio';
+    body.innerHTML = `
+      <div class="grid-2">
+        <button class="btn-full btn-primary" onclick="generateAllVoices()">✨ Generate All Voices</button>
+        <button class="btn-full" style="background:${isRecordingMic?'var(--coral)':'var(--card)'};border:1px solid var(--border);color:#fff;" onclick="toggleMic()">${isRecordingMic?'⏹ Stop Mic':'🎤 Record Mic'}</button>
+      </div>
+      <div class="card">
+        <div class="field-label">Mic Voice Pitch</div>
+        <div class="chip-row">${[[1.0,'Normal'],[1.3,'Baccha'],[0.78,'Dada Ji'],[1.55,'Funny']].map(([p,l])=>`<button class="chip ${state.micPitch===p?'active':''}" onclick="state.micPitch=${p};renderDrawer()">${l}</button>`).join('')}</div>
+        <div class="field-label" style="margin-top:4px;">Bluetooth Audio Sync Offset (${state.syncOffsetMs}ms)</div>
+        <input type="range" min="-300" max="300" step="20" value="${state.syncOffsetMs}" oninput="state.syncOffsetMs=parseInt(this.value);renderDrawer()">
+      </div>
+      <div class="card">
+        <div class="field-label">12 Crisp Micro-SFX</div>
+        <div class="grid-3">${[['pop','💥 Pop'],['whoosh','💨 Whoosh'],['ding','🔔 Ding'],['boing','🪀 Boing'],['bubbles','🫧 Bubbles'],['party','🎉 Party'],['impact','⚡ Impact'],['sparkle','✨ Sparkle'],['drop','💧 Drop'],['bell','🛎️ Bell'],['swoosh','🌀 Swoosh'],['clap','👏 Clap']].map(([id,l])=>`<button class="card-btn" style="text-align:center" onclick="playSFX('${id}')">${l}</button>`).join('')}</div>
+      </div>
+      <div class="card grid-2">
+        <div><div class="field-label">BGM (Auto-Duck)</div><select class="input-box" onchange="state.project.audio.bgm=this.value"><option value="none" ${state.project.audio.bgm==='none'?'selected':''}>None</option><option value="happy" ${state.project.audio.bgm==='happy'?'selected':''}>Happy Cartoon</option><option value="fact" ${state.project.audio.bgm==='fact'?'selected':''}>Fact Lo-Fi</option></select></div>
+        <div><div class="field-label">BGM Volume</div><input type="range" min="0" max="1" step="0.05" value="${state.project.audio.bgmVol}" oninput="state.project.audio.bgmVol=parseFloat(this.value);if(bgmGain)bgmGain.gain.value=this.value"></div>
+      </div>`;
+    return;
+  }
+
+  if (state.drawerTab === 'effects') {
+    title.textContent = '✨ 60FPS VFX & Camera';
+    body.innerHTML = `
+      <div class="card">
+        <div class="field-label">Add 60FPS VFX to Timeline</div>
+        <div class="grid-3">${[['confetti','🎉 Confetti'],['foam','🫧 Foam'],['oilDrops','💧 Oil Drops'],['snow','❄️ Snow'],['sparkles','✨ Sparkles'],['shake','📳 Shake']].map(([id,l])=>`<button class="card-btn" style="text-align:center" onclick="addClip('vfx','${id}',{label:'${l}'})">${l}</button>`).join('')}</div>
+      </div>
+      <div class="card grid-2">
+        <div><div class="field-label">Camera Zoom (${state.project.camera.zoom.toFixed(2)}x)</div><input type="range" min="0.8" max="2.2" step="0.05" value="${state.project.camera.zoom}" oninput="state.project.camera.zoom=parseFloat(this.value);renderFrame(state.currentTime)"></div>
+        <div><div class="field-label">Pan X</div><input type="range" min="-1" max="1" step="0.05" value="${state.project.camera.panX}" oninput="state.project.camera.panX=parseFloat(this.value);renderFrame(state.currentTime)"></div>
+        <div><div class="field-label">Pan Y</div><input type="range" min="-1" max="1" step="0.05" value="${state.project.camera.panY}" oninput="state.project.camera.panY=parseFloat(this.value);renderFrame(state.currentTime)"></div>
+        <div style="display:flex;align-items:flex-end;"><button class="btn-full" style="background:var(--bg);border:1px solid var(--border);" onclick="state.project.camera={zoom:1,panX:0,panY:0};renderFrame(state.currentTime);renderDrawer()">Reset Camera</button></div>
+      </div>`;
+    return;
+  }
+
+  if (state.drawerTab === 'ai') {
+    title.textContent = '🤖 AI Studio';
+    const sub = [['remix','🎬 Video Remix'],['auto','✨ Auto Video'],['copilot','🤖 Copilot']];
+    let h = `<div class="tab-row">${sub.map(([k,l])=>`<button class="sub-tab ${state.aiSub===k?'active':''}" onclick="state.aiSub='${k}';renderDrawer()">${l}</button>`).join('')}</div>`;
+    if (state.aiSub === 'remix') {
+      const r = state.remix;
+      h += `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="color:var(--accent);">Reference Video Remix</strong>
+          <button class="btn-pill btn-primary" onclick="document.getElementById('remixInput').click()">📹 Upload Video</button>
+        </div>
+        ${r.url ? `<div style="font-size:11px;color:var(--green);">✅ ${r.name} (${r.dur.toFixed(1)}s • ${r.ratio})</div>` : ''}
+        ${r.frames.length ? `<div style="display:flex;gap:4px;overflow-x:auto;">${r.frames.map(f=>`<img src="${f}" style="height:44px;border-radius:6px;border:1px solid var(--accent);" />`).join('')}</div>` : ''}
+        ${r.status ? `<div style="font-size:10px;color:var(--accent);font-weight:700;">${r.status}</div>` : ''}
+        <textarea rows="2" class="input-box" placeholder="e.g. Blue theme, Hindi fact about morning walk..." oninput="state.remix.prompt=this.value">${r.prompt}</textarea>
+        <button class="btn-full btn-primary" onclick="runVideoRemix()" ${r.busy?'disabled':''}>${r.busy?'Scanning...':'✨ Scan & Remix Project'}</button>
+      </div>`;
+    } else if (state.aiSub === 'auto') {
+      h += `<div class="card">
+        <div class="field-label">Topic or Hindi Story</div>
+        <textarea id="autoTopic" rows="2" class="input-box" placeholder="e.g. सुबह जल्दी उठने के 3 फायदे"></textarea>
+        <select id="autoStyle" class="input-box"><option value="fact">Fact Reels (9:16)</option><option value="story">Indian Story (16:9)</option></select>
+        <button class="btn-full btn-primary" onclick="runAutoVideo()">✨ Auto Create Video</button>
+      </div>`;
+    } else {
+      h += `<div class="card">
+        <div class="field-label">Hinglish Copilot Commands</div>
+        <div class="chip-row">${['zoom in karo','confetti lagao','counter x100 add karo','blue background','character ko left le jao','party hat lagao'].map(cmd=>`<button class="chip" onclick="document.getElementById('copInput').value='${cmd}';runCopilot()">${cmd}</button>`).join('')}</div>
+        <div style="display:flex;gap:6px;"><input id="copInput" class="input-box" placeholder="Type Hinglish command..." /><button class="btn-pill btn-primary" style="height:34px;padding:0 12px;" onclick="runCopilot()">Run</button></div>
+      </div>`;
+    }
+    body.innerHTML = h;
+  }
+}
+
+/* ==================== EDITING ACTIONS ==================== */
+function addClip(track, type, extra = {}) {
+  saveUndo();
+  const sc = getSceneAt(state.currentTime), id = uid(track), st = Math.max(sc.start, state.currentTime);
+  state.project.clips.push({
+    id, track, type, label: extra.label || extra.text || type, text: extra.text || '',
+    theme: extra.theme || 'gold', expr: extra.expr || 'happy', voiceId: extra.voiceId || siteCfg.defaultVoice || 'Charon',
+    start: st, end: Math.min(state.project.duration, st + 4.5),
+    x: extra.x ?? 0.5, y: extra.y ?? 0.5, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop', mediaId: extra.mediaId || null
+  });
+  selectClip(id, false); playSFX('pop');
+  showToast('Added ' + (extra.label || extra.text || type));
+}
+
+function setClipProp(k, v) {
+  const c = state.project.clips.find(x => x.id === state.selectedId);
+  if (!c) return;
+  c[k] = v;
+  if (k === 'text') c.label = v.slice(0, 18) || c.type;
+  renderTimeline(); renderFrame(state.currentTime);
+  safeSet(STORE_KEY, JSON.stringify(state.project));
+}
+
+function scSet(id, k, v) {
+  saveUndo();
+  const sc = state.project.scenes.find(x => x.id === id);
+  if (sc) { sc[k] = v; renderFrame(state.currentTime); renderDrawer(); }
+}
+
+function setBg(bg) {
+  saveUndo();
+  const sc = state.selectedSceneId ? state.project.scenes.find(x => x.id === state.selectedSceneId) : getSceneAt(state.currentTime);
+  if (sc) { sc.bg = bg; bgCacheKey = ''; renderFrame(state.currentTime); showToast('Background updated'); }
+}
+
+function trimClip(ds, de) {
+  const c = state.project.clips.find(x => x.id === state.selectedId); if (!c) return;
+  saveUndo();
+  c.start = Math.max(0, Math.min(c.end - 0.5, c.start + ds));
+  c.end = Math.max(c.start + 0.5, Math.min(state.project.duration, c.end + de));
+  renderTimeline(); renderFrame(state.currentTime); renderDrawer();
+}
+
+function duplicateSelected() {
+  const c = state.project.clips.find(x => x.id === state.selectedId); if (!c) return;
+  saveUndo();
+  const copy = JSON.parse(JSON.stringify(c));
+  copy.id = uid(c.track); copy.x = Math.min(0.9, (copy.x ?? 0.5) + 0.08);
+  state.project.clips.push(copy); selectClip(copy.id, false); showToast('Duplicated');
+}
+
+function deleteSelected() {
+  if (!state.selectedId) return;
+  saveUndo();
+  state.project.clips = state.project.clips.filter(x => x.id !== state.selectedId);
+  state.selectedId = null; updateQuickBar(); renderTimeline(); renderFrame(state.currentTime);
+  if (state.drawerTab === 'edit') renderDrawer();
+  showToast('Deleted');
+}
+
+function addScene() {
+  saveUndo();
+  const end = state.project.duration, idx = state.project.scenes.length + 1;
+  state.project.scenes.push({ id: uid('sc'), name: `${idx}. Scene ${idx}`, start: end, end: end + 5, bg: 'blueFact', trans: 'fade' });
+  state.project.duration = end + 5;
+  renderTimeline(); showToast('Added Scene ' + idx);
+}
+
+function setPathMode(on) {
+  state.pathMode = on;
+  document.getElementById('pathBanner').classList.toggle('show', on);
+  if (on) closeDrawer();
+}
+
+/* ==================== GALLERY, AI REMIX, AUTO VIDEO & COPILOT ==================== */
+async function handleGalleryImport(e) {
+  const f = e.target.files?.[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  if (f.type.startsWith('audio/')) {
+    try {
+      const ab = await getAudioCtx().decodeAudioData(await f.arrayBuffer());
+      saveUndo(); const id = uid('aud');
+      audioBank.set(id, { buffer: ab, envelope: makeEnvelope(ab) });
+      state.project.clips.push({ id, track: 'voice', type: 'audio', label: '🎵 ' + f.name.slice(0, 12), start: state.currentTime, end: Math.min(state.project.duration, state.currentTime + ab.duration), vol: 1.0, pitch: 1.0 });
+      renderTimeline(); showToast('✅ Audio added!');
+    } catch (err) { showToast('Audio decode failed'); }
+  } else if (f.type.startsWith('image/')) {
+    const img = new Image();
+    img.onload = () => {
+      const id = 'media_' + Date.now(); importedMedia.set(id, img);
+      if (state.galleryMode === 'bg') setBg(id);
+      else addClip('props', 'media', { label: '🖼️ ' + f.name.slice(0, 10), mediaId: id });
+    };
+    img.src = url;
+  }
+  e.target.value = '';
+}
+
+function handleRemixUpload(e) {
+  const f = e.target.files?.[0]; if (!f) return;
+  if (state.remix.url) URL.revokeObjectURL(state.remix.url);
+  const url = URL.createObjectURL(f), v = document.createElement('video');
+  v.preload = 'metadata';
+  v.onloadedmetadata = () => {
+    state.remix.url = url; state.remix.name = f.name;
+    state.remix.dur = Math.max(6, Math.min(30, v.duration || 12));
+    state.remix.ratio = v.videoWidth > v.videoHeight ? '16:9' : (v.videoWidth === v.videoHeight ? '1:1' : '9:16');
+    state.remix.frames = []; state.remix.status = 'Ready to scan & remix!';
+    renderDrawer();
+  };
+  v.src = url; e.target.value = '';
+}
+
+async function runVideoRemix() {
+  if (!state.remix.url) return showToast('Upload a video first');
+  state.remix.busy = true; state.remix.status = 'Scanning 5 keyframes...'; renderDrawer();
+  try {
+    const v = document.createElement('video'); v.src = state.remix.url; v.muted = true; v.playsInline = true;
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; });
+    const c = document.createElement('canvas'); c.width = 160; c.height = 160;
+    const x = c.getContext('2d'), frames = [];
+    for (let i = 0; i < 5; i++) {
+      v.currentTime = Math.min(state.remix.dur - 0.1, (state.remix.dur / 5) * i + 0.2);
+      await new Promise(r => { v.onseeked = r; });
+      x.drawImage(v, 0, 0, 160, 160);
+      frames.push(c.toDataURL('image/jpeg', 0.6));
+    }
+    state.remix.frames = frames;
+    const pr = (state.remix.prompt || 'Viral Hindi Fact').trim();
+    const bg = /blue/i.test(pr) ? 'blueFact' : (/green|emerald/i.test(pr) ? 'emerald' : 'purpleScalp');
+    saveUndo();
+    const dur = Math.round(state.remix.dur), sDur = dur / 3;
+    state.project = {
+      name: 'Remix: ' + pr.slice(0, 16), ratio: state.remix.ratio, duration: dur,
+      audio: { bgm: 'fact', bgmVol: 0.2 }, camera: { zoom: 1, panX: 0, panY: 0 },
+      scenes: [
+        { id: uid('sc'), name: '1. Hook',   start: 0,        end: sDur,     bg, trans: 'fade' },
+        { id: uid('sc'), name: '2. Secret', start: sDur,     end: sDur * 2, bg, trans: 'slide' },
+        { id: uid('sc'), name: '3. Result', start: sDur * 2, end: dur,      bg, trans: 'zoom' }
+      ],
+      clips: [
+        { id: uid('b'), track: 'badges', type: 'pillBadge', label: pr.slice(0, 14).toUpperCase(), text: pr.slice(0, 14).toUpperCase(), theme: 'gold', start: 0.1, end: sDur - 0.1, x: 0.5, y: 0.11, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+        { id: uid('b'), track: 'badges', type: 'counter', label: 'x100', text: 'x100', theme: 'white', start: 0.3, end: sDur - 0.1, x: 0.68, y: 0.34, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+        { id: uid('t'), track: 'text', type: 'subtitle', label: 'क्या आप जानते हैं...', text: `क्या आप ${pr} का असली सच जानते हैं?`, voiceId: siteCfg.defaultVoice, start: 0.2, end: sDur - 0.1, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+        { id: uid('c'), track: 'chars', type: 'fungus', label: 'Mascot', expr: 'evil', start: sDur + 0.1, end: sDur * 2 - 0.1, x: 0.5, y: 0.62, scale: 1.1, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+        { id: uid('t'), track: 'text', type: 'subtitle', label: '99% लोग यही...', text: '99% लोग रोज़ यही बड़ी गलती करते हैं!', voiceId: siteCfg.defaultVoice, start: sDur + 0.2, end: sDur * 2 - 0.1, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' },
+        { id: uid('c'), track: 'chars', type: 'fungus', label: 'Party Mascot', expr: 'party', start: sDur * 2 + 0.1, end: dur - 0.1, x: 0.5, y: 0.64, scale: 1.15, rot: 0, opacity: 1, ease: 'bounce', anim: 'bounce' },
+        { id: uid('v'), track: 'vfx', type: 'confetti', label: 'Confetti', start: sDur * 2 + 0.1, end: dur - 0.1 },
+        { id: uid('t'), track: 'text', type: 'subtitle', label: 'अब सही तरीका...', text: 'अब से सही तरीका अपनाएं और चैनल को सब्सक्राइब करें!', voiceId: 'Puck', start: sDur * 2 + 0.2, end: dur - 0.1, x: 0.5, y: 0.85, scale: 1, rot: 0, opacity: 1, ease: 'spring', anim: 'pop' }
+      ]
+    };
+    state.currentTime = 0; applyRatio(); renderAll();
+    state.remix.status = '✅ Remix Ready on Timeline!';
+    showToast('🎬 Reference Video Remixed!');
+  } catch (err) { state.remix.status = 'Scan failed: ' + err.message; }
+  state.remix.busy = false; renderDrawer();
+}
+
+function runAutoVideo() {
+  const topic = (document.getElementById('autoTopic')?.value || '').trim() || 'सुबह जल्दी उठने के फायदे';
+  const style = document.getElementById('autoStyle')?.value || 'fact';
+  saveUndo();
+  state.project = style === 'story' ? makeIndianStoryDemo() : makeFactDemo();
+  state.project.clips.forEach(c => {
+    if (c.track === 'badges' && c.type === 'pillBadge') { c.text = topic.slice(0, 16).toUpperCase(); c.label = c.text; }
+  });
+  const firstT = state.project.clips.find(c => c.track === 'text');
+  if (firstT) { firstT.text = `${topic} — आइए जानते हैं इसका पूरा सच!`; firstT.label = firstT.text.slice(0, 18); }
+  state.currentTime = 0; applyRatio(); renderAll(); closeDrawer();
+  showToast('✨ Auto Video Ready!');
+}
+
+function runCopilot() {
+  const cmd = (document.getElementById('copInput')?.value || '').toLowerCase().trim();
+  if (!cmd) return;
+  saveUndo();
+  const c = state.project.clips.find(x => x.id === state.selectedId) || state.project.clips.find(x => x.track === 'chars');
+  if (cmd.includes('zoom')) { state.project.camera.zoom = 1.35; showToast('🤖 Camera zoomed in'); }
+  else if (cmd.includes('confetti')) { addClip('vfx', 'confetti', { label: '🎉 Confetti' }); return; }
+  else if (cmd.includes('counter')) { addClip('badges', 'counter', { text: 'x100', theme: 'white', y: 0.34 }); return; }
+  else if (cmd.includes('blue')) { setBg('blueFact'); return; }
+  else if (cmd.includes('left') && c) { c.x = 0.24; showToast('🤖 Moved left'); }
+  else if (cmd.includes('party') && c) { c.expr = 'party'; showToast('🤖 Party hat added!'); }
+  else { showToast('🤖 Try: zoom in karo, confetti lagao, blue background'); return; }
+  renderAll();
+}
+
+/* ==================== THUMBNAIL & REAL 60FPS VIDEO EXPORT ==================== */
+function downloadThumb() {
+  renderFrame(state.currentTime);
+  const tc = document.createElement('canvas'); tc.width = 1280; tc.height = 720;
+  const x = tc.getContext('2d');
+  x.fillStyle = '#0B0D13'; x.fillRect(0, 0, 1280, 720);
+  const sc = Math.min(1280 / canvas.width, 720 / canvas.height);
+  x.drawImage(canvas, (1280 - canvas.width * sc) / 2, (720 - canvas.height * sc) / 2, canvas.width * sc, canvas.height * sc);
+  const a = document.createElement('a'); a.download = 'toonmaker-thumbnail-1280x720.png'; a.href = tc.toDataURL('image/png'); a.click();
+  showToast('📸 1280×720 Thumbnail Downloaded!');
+}
+
+function setExportFps(fps) {
+  state.exportFps = fps;
+  document.getElementById('expFps60').classList.toggle('active', fps === 60);
+  document.getElementById('expFps30').classList.toggle('active', fps === 30);
+  document.getElementById('expMeta').textContent = `${state.project.ratio} • ${state.project.duration.toFixed(1)}s • ${state.exportFps} FPS`;
+}
+
+function openExport() {
+  stopPlay(); closeDrawer();
+  state.exportFps = state.targetFps;
+  setExportFps(state.exportFps);
+  document.getElementById('expProgWrap').style.display = 'none';
+  document.getElementById('btnStartExp').style.display = 'flex';
+  document.getElementById('btnCancelExp').style.display = 'none';
+  document.getElementById('exportModal').classList.add('show');
+}
+function closeExport() { if (!exportRecorder) document.getElementById('exportModal').classList.remove('show'); }
+
+function startExport() {
+  if (!canvas.captureStream || !window.MediaRecorder) return showToast('Export unsupported in this browser');
+  exportCancelled = false;
+  document.getElementById('expProgWrap').style.display = 'flex';
+  document.getElementById('btnStartExp').style.display = 'none';
+  document.getElementById('btnCancelExp').style.display = 'flex';
+
+  const ac = getAudioCtx();
+  const dest = ac.createMediaStreamDestination();
+  const stream = new MediaStream([...canvas.captureStream(state.exportFps).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+  const chunks = [];
+  exportRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
+  exportRecorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  exportRecorder.onstop = () => {
+    stopAudio();
+    if (!exportCancelled && chunks.length) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+      a.download = `toonmaker-${state.exportFps}fps.webm`; a.click();
+      showToast(`✅ Exported ${state.exportFps} FPS Video!`);
+    }
+    exportRecorder = null; closeExport();
+  };
+
+  exportRecorder.start(200);
+  const startAudioT = ac.currentTime;
+  scheduleVoices(0, dest, startAudioT);
+  const step = () => {
+    if (exportCancelled || !exportRecorder) return;
+    const t = ac.currentTime - startAudioT;
+    const pct = Math.min(100, Math.round((t / state.project.duration) * 100));
+    document.getElementById('expPct').textContent = pct + '%';
+    document.getElementById('expBar').style.width = pct + '%';
+    if (t >= state.project.duration) { exportRecorder.stop(); return; }
+    renderFrame(t);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function cancelExport() { exportCancelled = true; if (exportRecorder) exportRecorder.stop(); }
+
+/* ==================== FULL-SCREEN SITE EDITOR ==================== */
+function loadSiteCfg() {
+  try {
+    const raw = safeGet(SITE_KEY);
+    siteCfg = raw ? { ...DEFAULT_SITE, ...JSON.parse(raw) } : { ...DEFAULT_SITE };
+  } catch (e) { siteCfg = { ...DEFAULT_SITE }; }
+}
+
+function applySiteCfg() {
+  const r = document.documentElement.style;
+  const themes = {
+    slate:  { bg: '#0B0D13', panel: '#131722', card: '#1B2132', border: '#283148' },
+    oled:   { bg: '#000000', panel: '#0A0A0D', card: '#14141A', border: '#24242E' },
+    purple: { bg: '#0D0817', panel: '#170E28', card: '#22163B', border: '#3B2763' }
+  }[siteCfg.theme] || { bg: '#0B0D13', panel: '#131722', card: '#1B2132', border: '#283148' };
+
+  r.setProperty('--bg', themes.bg);
+  r.setProperty('--panel', themes.panel);
+  r.setProperty('--card', themes.card);
+  r.setProperty('--border', themes.border);
+  r.setProperty('--accent', siteCfg.accent || '#00E5FF');
+
+  document.body.classList.toggle('ui-big', siteCfg.uiScale === 'comfortable');
+  const name = (siteCfg.siteName || 'ToonMaker AI').trim();
+  document.title = name + ' – 60FPS Pro Studio';
+  document.getElementById('brandTitle').textContent = name;
+  document.getElementById('btnThumb').style.display = siteCfg.showThumbBtn === false ? 'none' : 'inline-flex';
+  document.getElementById('tplSelect').style.display = siteCfg.showTplSelect === false ? 'none' : 'inline-block';
+  document.getElementById('user-custom-css').textContent = siteCfg.customCss || '';
+  if (state.project) renderFrame(state.currentTime);
+}
+
+function openSiteEditor() {
+  stopPlay(); closeDrawer();
+  document.getElementById('siteEditorScreen').classList.add('open');
+  renderSiteEditor();
+}
+function closeSiteEditor() { document.getElementById('siteEditorScreen').classList.remove('open'); }
+function saveSiteCfg(andClose = false) {
+  safeSet(SITE_KEY, JSON.stringify(siteCfg)); applySiteCfg();
+  showToast('✅ Site settings saved!');
+  if (andClose) closeSiteEditor();
+}
+function setSiteField(k, v, rerender = false) { siteCfg[k] = v; applySiteCfg(); if (rerender) renderSiteEditor(); }
+
+function downloadIndexHtml() {
+  const se = document.getElementById('siteEditorScreen');
+  const wasOpen = se.classList.contains('open');
+  se.classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('exportModal').classList.remove('show');
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  if (wasOpen) se.classList.add('open');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  a.download = 'index.html'; a.click();
+  showToast('📥 Downloaded index.html!');
+}
+
+function resetSiteCfg() {
+  siteCfg = { ...DEFAULT_SITE };
+  try { localStorage.removeItem(SITE_KEY); } catch (e) {}
+  applySiteCfg(); renderSiteEditor(); showToast('Site settings reset');
+}
+
+function renderSiteEditor() {
+  const tabs = [['theme','🎨 Theme & Look'],['defaults','🎛️ Defaults'],['api','🔑 API & GitHub'],['code','💻 Code & Export']];
+  document.getElementById('seTabs').innerHTML = tabs.map(([k,l]) => `<button class="sub-tab ${siteTab===k?'active':''}" onclick="siteTab='${k}';renderSiteEditor()">${l}</button>`).join('');
+  const body = document.getElementById('seBody');
+
+  if (siteTab === 'theme') {
+    const swatches = ['#00E5FF','#8B5CF6','#F59E0B','#FF4D6D','#10B981'];
+    body.innerHTML = `
+      <div class="card">
+        <div class="field-label">Website Title</div>
+        <input class="input-box" value="${(siteCfg.siteName||'').replace(/"/g,'&quot;')}" oninput="setSiteField('siteName',this.value)" />
+        <div class="field-label">Channel Watermark (Live on Canvas & Export)</div>
+        <input class="input-box" value="${(siteCfg.watermark||'').replace(/"/g,'&quot;')}" oninput="setSiteField('watermark',this.value)" placeholder="e.g. @MyToonChannel" />
+      </div>
+      <div class="card">
+        <div class="field-label">Accent Color</div>
+        <div class="swatch-row">${swatches.map(c=>`<button class="swatch ${siteCfg.accent.toLowerCase()===c.toLowerCase()?'active':''}" style="background:${c}" onclick="setSiteField('accent','${c}',true)"></button>`).join('')}</div>
+        <div class="field-label" style="margin-top:4px;">Background Theme</div>
+        <div class="chip-row">${[['slate','Dark Slate'],['oled','Pure OLED Black'],['purple','Deep Purple']].map(([k,l])=>`<button class="chip ${siteCfg.theme===k?'active':''}" onclick="setSiteField('theme','${k}',true)">${l}</button>`).join('')}</div>
+        <div class="field-label" style="margin-top:4px;">UI Scale</div>
+        <div class="chip-row">${[['compact','Compact'],['comfortable','Comfortable Touch']].map(([k,l])=>`<button class="chip ${siteCfg.uiScale===k?'active':''}" onclick="setSiteField('uiScale','${k}',true)">${l}</button>`).join('')}</div>
+      </div>`;
+  } else if (siteTab === 'defaults') {
+    body.innerHTML = `
+      <div class="card">
+        <div class="field-label">Default Aspect Ratio</div>
+        <div class="chip-row">${['9:16','16:9','1:1'].map(r=>`<button class="chip ${siteCfg.defaultRatio===r?'active':''}" onclick="setSiteField('defaultRatio','${r}',true)">${r}</button>`).join('')}</div>
+        <div class="field-label" style="margin-top:4px;">Default FPS</div>
+        <div class="chip-row">${[60,30].map(f=>`<button class="chip ${siteCfg.defaultFps===f?'active':''}" onclick="setSiteField('defaultFps',${f},true);state.targetFps=${f};document.getElementById('btnFpsMode').textContent='${f} FPS'">${f} FPS</button>`).join('')}</div>
+        <div class="field-label" style="margin-top:4px;">Default Hindi Voice</div>
+        <select class="input-box" onchange="setSiteField('defaultVoice',this.value)">${VOICES.map(v=>`<option value="${v.id}" ${siteCfg.defaultVoice===v.id?'selected':''}>${v.name}</option>`).join('')}</select>
+      </div>
+      <div class="card">
+        <div class="field-label">Top Bar Buttons</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" ${siteCfg.showThumbBtn!==false?'checked':''} onchange="setSiteField('showThumbBtn',this.checked)" /> Show Thumb Button</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" ${siteCfg.showTplSelect!==false?'checked':''} onchange="setSiteField('showTplSelect',this.checked)" /> Show Templates Switcher</label>
+      </div>`;
+  } else if (siteTab === 'api') {
+    body.innerHTML = `
+      <div class="card">
+        <div class="field-label">Free Gemini API Key (Local Device Only)</div>
+        <input type="password" class="input-box" value="${(siteCfg.apiKey||'').replace(/"/g,'&quot;')}" oninput="setSiteField('apiKey',this.value)" placeholder="AIzaSy..." />
+        <div style="font-size:10px;color:var(--muted);">Used automatically for Gemini 2.5 Flash Hindi TTS & AI Studio.</div>
+      </div>
+      <div class="card">
+        <div class="field-label">GitHub Repo Edit URL</div>
+        <input class="input-box" value="${(siteCfg.githubEditUrl||'').replace(/"/g,'&quot;')}" oninput="setSiteField('githubEditUrl',this.value)" placeholder="https://github.com/user/toonmaker-ai/edit/main/index.html" />
+        <button class="btn-full btn-primary" onclick="if(siteCfg.githubEditUrl)window.open(siteCfg.githubEditUrl,'_blank','noopener');else showToast('Paste GitHub URL first')">🌐 Open GitHub Editor</button>
+      </div>`;
+  } else {
+    body.innerHTML = `
+      <div class="card">
+        <div class="field-label">Live Custom CSS</div>
+        <textarea rows="5" class="input-box" style="font-family:monospace;font-size:11px;" oninput="setSiteField('customCss',this.value)" placeholder="/* Custom CSS applied live */">${siteCfg.customCss||''}</textarea>
+      </div>
+      <div class="card">
+        <button class="btn-full btn-primary" onclick="downloadIndexHtml()">📥 Download index.html (GitHub / Netlify)</button>
+        <button class="btn-full" style="background:var(--bg);border:1px solid var(--coral);color:var(--coral);" onclick="resetSiteCfg()">Reset Site Settings</button>
+      </div>`;
+  }
+}
+
+/* ==================== BOOT WITH ERROR BOUNDARY ==================== */
+function renderAll() { renderTimeline(); renderFrame(state.currentTime); updateQuickBar(); }
+
+function initApp() {
+  try {
+    loadSiteCfg();
+    applySiteCfg();
+    const saved = safeGet(STORE_KEY);
+    if (saved) {
+      state.project = JSON.parse(saved);
+    } else {
+      state.project = makeFactDemo();
+      state.project.ratio = siteCfg.defaultRatio || '9:16';
+    }
+    state.targetFps = siteCfg.defaultFps || 60;
+    document.getElementById('btnFpsMode').textContent = state.targetFps + ' FPS';
+    fpsBadgeEl.textContent = `READY • ${state.targetFps}FPS`;
+    applyRatio();
+    setupScrubbing();
+    renderAll();
+    window.addEventListener('resize', () => { renderTimeline(); renderFrame(state.currentTime); });
+  } catch (err) {
+    const eb = document.getElementById('errorBanner');
+    eb.style.display = 'block';
+    eb.textContent = 'ToonMaker Startup Error: ' + (err && err.stack ? err.stack : err);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', initApp);
+</script>
+</body>
+</html>
+```
