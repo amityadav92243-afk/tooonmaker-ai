@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ToonMaker AI – 60FPS Master Studio</title>
+<style>
+:root{
+  --bg:#0b0f19;--panel:#111827;--card:#1e293b;--border:#334155;
+  --accent:#7c3aed;--accent2:#10b981;--danger:#ef4444;--text:#f8fafc;--muted:#94a3b8;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,sans-serif;}
+body{background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Top Bar */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;background:var(--panel);border-bottom:1px solid var(--border);gap:6px;flex-shrink:0;}
+.brand{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap;}
+.fps-badge{background:#059669;color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:99px;}
+.top-actions{display:flex;gap:5px;overflow-x:auto;}
+.btn{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn-green{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+.btn-red{background:var(--danger);border-color:var(--danger);color:#fff;}
+
+/* Stage */
+.stage-wrap{flex:1;min-height:160px;display:flex;align-items:center;justify-content:center;position:relative;background:#05070d;padding:6px;overflow:hidden;}
+canvas#stage{background:#00B140;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.65);max-width:100%;max-height:100%;touch-action:none;}
+
+/* Playback Bar */
+.stage-controls{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:var(--panel);border-top:1px solid var(--border);border-bottom:1px solid var(--border);gap:8px;flex-shrink:0;}
+.time-txt{font-size:12px;font-family:monospace;color:var(--muted);}
+
+/* Clip Action Bar */
+.clip-bar{display:none;align-items:center;gap:6px;padding:6px 8px;background:#1e1b4b;border-bottom:1px solid #4338ca;overflow-x:auto;flex-shrink:0;}
+.clip-bar.active{display:flex;}
+
+/* Inline Timeline Body-Part Editor */
+#tlBodyBar{display:none;background:#0f172a;border-bottom:1px solid #334155;padding:6px 8px;flex-shrink:0;}
+#tlBodyBar.show{display:block;}
+.tlb-row{display:flex;align-items:center;gap:6px;overflow-x:auto;margin-bottom:5px;}
+.tlb-row:last-child{margin-bottom:0;}
+.tlb-pill{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.tlb-sl{display:flex;align-items:center;gap:4px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:10px;color:#cbd5e1;white-space:nowrap;}
+.tlb-sl input[type=range]{width:62px;accent-color:#facc15;}
+.tlb-sl input[type=color]{width:22px;height:18px;border:none;background:none;padding:0;}
+
+/* CapCut Multi-Layer Timeline */
+.timeline-wrap{height:132px;background:#090d16;overflow:auto;position:relative;padding:6px 8px;flex-shrink:0;}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#facc15;z-index:20;pointer-events:none;}
+.cc-track{display:flex;align-items:center;height:30px;margin-bottom:5px;position:relative;min-width:650px;background:rgba(255,255,255,0.03);border-radius:6px;}
+.cc-lbl{position:sticky;left:0;z-index:10;background:#111827;color:#94a3b8;font-size:9px;font-weight:800;padding:3px 4px;border-radius:4px;width:54px;text-align:center;flex-shrink:0;border:1px solid #334155;}
+.clip{position:absolute;height:26px;border-radius:6px;padding:0 8px;display:flex;align-items:center;font-size:11px;font-weight:700;color:#fff;cursor:pointer;overflow:hidden;white-space:nowrap;user-select:none;border:2px solid transparent;}
+.clip.selected{border-color:#facc15;box-shadow:0 0 10px rgba(250,204,21,0.45);}
+.clip-bg{background:#059669;}
+.clip-text{background:#2563eb;}
+.clip-char{background:#9333ea;}
+
+/* Bottom Tool Bar */
+.bottom-bar{display:flex;align-items:center;justify-content:flex-start;padding:7px 6px;background:var(--panel);border-top:1px solid var(--border);gap:4px;flex-shrink:0;overflow-x:auto;}
+.tool-btn{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--text);font-size:10px;font-weight:700;padding:4px 8px;border-radius:8px;cursor:pointer;min-width:56px;flex-shrink:0;}
+.tool-btn span{font-size:18px;}
+.tool-btn:active{background:var(--card);}
+
+/* Modals & Grids */
+.modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.82);align-items:center;justify-content:center;padding:12px;}
+.modal.open{display:flex;}
+.modal-box{background:var(--panel);color:var(--text);width:100%;max-width:440px;max-height:88dvh;overflow-y:auto;border-radius:16px;padding:15px;border:1px solid var(--border);}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.modal-head h3{font-size:15px;}
+.field{margin-bottom:10px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+.field input,.field select,.field textarea{width:100%;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:13px;}
+.row{display:flex;gap:8px;align-items:center;}
+.cc-tabs{display:flex;gap:6px;margin-bottom:10px;}
+.cc-tab{flex:1;background:var(--card);color:#cbd5e1;border:1px solid var(--border);border-radius:8px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;}
+.cc-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.cc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:52dvh;overflow-y:auto;}
+.cc-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;}
+.cc-card .ic{font-size:26px;line-height:1.1;}
+.cc-card .nm{font-size:10px;color:#e2e8f0;margin-top:4px;font-weight:700;}
+</style>
+<style id="customSiteCss"></style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="brand">
+    <span id="siteTitleText">🎬 ToonMaker AI</span>
+    <span class="fps-badge" id="fpsBadge">60 FPS</span>
+  </div>
+  <div class="top-actions">
+    <select id="templateSel" class="btn" onchange="loadTemplate(this.value)">
+      <option value="green">🟩 Green Screen</option>
+      <option value="dark">⬛ Blank Dark</option>
+      <option value="demo">🔥 Fact Demo</option>
+    </select>
+    <button class="btn" onclick="openModal('siteModal')">⚙️ Site</button>
+    <button class="btn btn-accent" onclick="openModal('pluginModal');tmRenderList()">🧩 Add Tool</button>
+    <button class="btn btn-green" onclick="exportVideo()">📤 Export</button>
+  </div>
+</div>
+
+<!-- Stage -->
+<div class="stage-wrap">
+  <canvas id="stage" width="720" height="1280"></canvas>
+</div>
+
+<!-- Playback Controls -->
+<div class="stage-controls">
+  <div class="row">
+    <button class="btn btn-accent" id="playBtn" onclick="togglePlay()">▶️ Play</button>
+    <button class="btn" onclick="seekTo(0)">⏮️</button>
+    <select id="ratioSel" class="btn" onchange="changeRatio(this.value)">
+      <option value="9:16">9:16</option>
+      <option value="16:9">16:9</option>
+      <option value="1:1">1:1</option>
+    </select>
+  </div>
+  <div class="time-txt"><span id="curTime">0.0</span>s / <span id="totTime">10.0</span>s</div>
+</div>
+
+<!-- Clip Action Bar -->
+<div class="clip-bar" id="clipBar">
+  <button class="btn" onclick="splitSelected()">✂️ Split</button>
+  <button class="btn" onclick="openTrimModal()">↔️ Trim</button>
+  <button class="btn" onclick="duplicateSelected()">📋 Copy</button>
+  <button class="btn" onclick="openEditClip()">✏️ Edit</button>
+  <button class="btn btn-red" onclick="deleteSelected()">🗑️ Delete</button>
+</div>
+
+<!-- Inline Timeline Body-Part Editor -->
+<div id="tlBodyBar">
+  <div class="tlb-row">
+    <div class="tlb-sl">✋L <input type="range" id="tlLArm" min="-160" max="160" value="25" oninput="tlRigSlide('lArm',this.value)"></div>
+    <div class="tlb-sl">🤚R <input type="range" id="tlRArm" min="-160" max="160" value="-25" oninput="tlRigSlide('rArm',this.value)"></div>
+    <div class="tlb-sl">🦵L <input type="range" id="tlLLeg" min="-70" max="70" value="10" oninput="tlRigSlide('lLeg',this.value)"></div>
+    <div class="tlb-sl">🦵R <input type="range" id="tlRLeg" min="-70" max="70" value="-10" oninput="tlRigSlide('rLeg',this.value)"></div>
+    <div class="tlb-sl">📏 <input type="range" id="tlSize" min="60" max="240" value="125" oninput="tlRigSize(this.value)"></div>
+  </div>
+  <div class="tlb-row">
+    <button class="tlb-pill" onclick="tlRigAct('manual')">✋ Pose</button>
+    <button class="tlb-pill" onclick="tlRigAct('walk')">🚶 Walk</button>
+    <button class="tlb-pill" onclick="tlRigAct('wave')">👋 Wave</button>
+    <button class="tlb-pill" onclick="tlRigAct('talk')">🗣️ Talk</button>
+    <button class="tlb-pill" onclick="tlRigAct('dance')">🕺 Dance</button>
+    <button class="tlb-pill" onclick="tlRigFace()">😊 Face</button>
+    <button class="tlb-pill" onclick="tlRigFlip()">🔄 Flip</button>
+    <div class="tlb-sl">👕 <input type="color" id="tlShirt" value="#2563eb" oninput="tlRigColor('shirt',this.value)"></div>
+    <div class="tlb-sl">👖 <input type="color" id="tlPant" value="#1e293b" oninput="tlRigColor('pant',this.value)"></div>
+  </div>
+</div>
+
+<!-- CapCut Multi-Layer Timeline -->
+<div class="timeline-wrap" id="timelineWrap" onclick="timelineClick(event)">
+  <div class="playhead" id="playhead" style="left:62px;"></div>
+</div>
+
+<!-- Bottom Tool Bar -->
+<div class="bottom-bar">
+  <button class="tool-btn" onclick="openModal('ccPresetModal');ccSwitchTab('bg')"><span>🎨</span>Presets</button>
+  <button class="tool-btn" onclick="addTextClip()"><span>🔤</span>Text</button>
+  <button class="tool-btn" onclick="openModal('proVfxModal')"><span>✨</span>VFX</button>
+  <button class="tool-btn" onclick="openModal('ttsModal')"><span>🎙️</span>Hindi TTS</button>
+  <button class="tool-btn" onclick="openModal('proAudioModal')"><span>🔊</span>SFX/BGM</button>
+  <button class="tool-btn" onclick="openModal('proAiModal')"><span>🤖</span>AI Auto</button>
+  <button class="tool-btn" onclick="document.getElementById('imgUpload').click()"><span>📷</span>Photo</button>
+  <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="handlePhotoUpload(event)">
+</div>
+
+<!-- MODAL: All-in-One Presets -->
+<div class="modal" id="ccPresetModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🎨 Presets (Scenes, Chars & Objects)</h3><button class="btn" onclick="closeModal('ccPresetModal')">✕</button></div>
+    <div class="cc-tabs">
+      <button class="cc-tab active" id="ccTabBg" onclick="ccSwitchTab('bg')">🏡 Scenes</button>
+      <button class="cc-tab" id="ccTabChar" onclick="ccSwitchTab('char')">🧍 Full Chars</button>
+      <button class="cc-tab" id="ccTabObj" onclick="ccSwitchTab('obj')">📦 Objects</button>
+    </div>
+    <div class="cc-grid" id="ccGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL: VFX & Animations -->
+<div class="modal" id="proVfxModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>✨ VFX & Animations</h3><button class="btn" onclick="closeModal('proVfxModal')">✕</button></div>
+    <div class="field"><label>Selected Clip Animation:</label>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn" onclick="setClipAnim('none')">None</button>
+        <button class="btn" onclick="setClipAnim('bounce')">🏀 Bounce</button>
+        <button class="btn" onclick="setClipAnim('float')">☁️ Float</button>
+        <button class="btn" onclick="setClipAnim('pulse')">💓 Pulse</button>
+        <button class="btn" onclick="setClipAnim('shake')">📳 Shake</button>
+      </div>
+    </div>
+    <div class="field"><label>Stage Weather / Particle VFX:</label>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn" onclick="setStageVfx('none')">Off</button>
+        <button class="btn" onclick="setStageVfx('bokeh')">✨ Bokeh</button>
+        <button class="btn" onclick="setStageVfx('rain')">🌧️ Rain</button>
+        <button class="btn" onclick="setStageVfx('snow')">❄️ Snow</button>
+        <button class="btn" onclick="setStageVfx('stars')">⭐ Stars</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Audio / SFX / BGM -->
+<div class="modal" id="proAudioModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🔊 SFX & BGM Studio</h3><button class="btn" onclick="closeModal('proAudioModal')">✕</button></div>
+    <div class="cc-grid" style="margin-bottom:12px;">
+      <div class="cc-card" onclick="playSfx('pop')"><div class="ic">🫧</div><div class="nm">Pop</div></div>
+      <div class="cc-card" onclick="playSfx('whoosh')"><div class="ic">💨</div><div class="nm">Whoosh</div></div>
+      <div class="cc-card" onclick="playSfx('ding')"><div class="ic">🔔</div><div class="nm">Ding</div></div>
+      <div class="cc-card" onclick="playSfx('boom')"><div class="ic">💥</div><div class="nm">Boom</div></div>
+      <div class="cc-card" onclick="playSfx('laser')"><div class="ic">⚡</div><div class="nm">Zap</div></div>
+      <div class="cc-card" onclick="playSfx('suspense')"><div class="ic">😱</div><div class="nm">Mystery</div></div>
+    </div>
+    <button id="bgmToggleBtn" class="btn btn-green" style="width:100%;padding:10px;" onclick="toggleBgm()">🎵 Start Fact-Reels BGM</button>
+  </div>
+</div>
+
+<!-- MODAL: AI Auto-Scene -->
+<div class="modal" id="proAiModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🤖 AI Auto-Video Builder</h3><button class="btn" onclick="closeModal('proAiModal')">✕</button></div>
+    <div class="field"><label>Topic ya Story likho:</label><input id="aiTopicInput" type="text" placeholder="Jaise: Space ka rahasya, Gaon ki kahani..."></div>
+    <div class="field"><label>Scene Chuno:</label>
+      <select id="aiStyleSel">
+        <option value="city_nt">🌃 Mystery Night City</option>
+        <option value="field">🌾 Village Cartoon Story</option>
+        <option value="green">🟩 Green Screen</option>
+      </select>
+    </div>
+    <button class="btn btn-accent" style="width:100%;padding:10px;" onclick="generateAiScenes()">⚡ Generate 3 Scenes</button>
+  </div>
+</div>
+
+<!-- MODAL: Trim Clip -->
+<div class="modal" id="trimModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>↔️ Trim Clip</h3><button class="btn" onclick="closeModal('trimModal')">✕</button></div>
+    <div class="field"><label>Start Time: <b id="trimStartVal">0</b>s</label><input type="range" id="trimStart" min="0" max="30" step="0.1" oninput="updateTrimLive()"></div>
+    <div class="field"><label>Duration: <b id="trimDurVal">3</b>s</label><input type="range" id="trimDur" min="0.5" max="20" step="0.1" oninput="updateTrimLive()"></div>
+    <button class="btn btn-green" style="width:100%;padding:10px;" onclick="closeModal('trimModal')">✅ Done</button>
+  </div>
+</div>
+
+<!-- MODAL: Edit Clip -->
+<div class="modal" id="editModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>✏️ Edit Clip</h3><button class="btn" onclick="closeModal('editModal')">✕</button></div>
+    <div class="field"><label>Text / Emoji</label><input type="text" id="editText"></div>
+    <div class="field"><label>Color</label><input type="color" id="editColor" style="height:38px;"></div>
+    <div class="field"><label>Size</label><input type="range" id="editSize" min="20" max="220" value="64"></div>
+    <button class="btn btn-green" style="width:100%;padding:10px;" onclick="saveEditClip()">💾 Save</button>
+  </div>
+</div>
+
+<!-- MODAL: Hindi TTS -->
+<div class="modal" id="ttsModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🎙️ Text to Speech (Hindi/Eng)</h3><button class="btn" onclick="ttsStop();closeModal('ttsModal')">✕</button></div>
+    <div class="field"><textarea id="ttsInput" rows="4" placeholder="Yahan Hindi ya English text likho..."></textarea></div>
+    <div class="field"><label>Voice Chuno</label><select id="ttsVoice"></select></div>
+    <div class="row" style="margin-bottom:10px;">
+      <div class="field" style="flex:1;"><label>Speed: <span id="ttsRateVal">1.0</span>x</label><input id="ttsRate" type="range" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('ttsRateVal').textContent=this.value"></div>
+      <div class="field" style="flex:1;"><label>Pitch: <span id="ttsPitchVal">1.0</span></label><input id="ttsPitch" type="range" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('ttsPitchVal').textContent=this.value"></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="ttsSpeak()">▶️ Play Voice</button>
+      <button class="btn btn-red" style="flex:1;padding:10px;" onclick="ttsStop()">⏹️ Stop</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Site Editor -->
+<div class="modal" id="siteModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>⚙️ Site Editor</h3><button class="btn" onclick="closeModal('siteModal')">✕</button></div>
+    <div class="field"><label>Website Name</label><input id="setSiteName" type="text" value="🎬 ToonMaker AI"></div>
+    <div class="field"><label>Channel Watermark</label><input id="setWatermark" type="text" placeholder="@MyChannel"></div>
+    <div class="field"><label>Accent Color</label><input id="setAccent" type="color" value="#7c3aed" style="height:38px;"></div>
+    <div class="field"><label>Custom CSS</label><textarea id="setCss" rows="3" placeholder="body { ... }"></textarea></div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="saveSiteSettings()">💾 Save</button>
+      <button class="btn" style="padding:10px;" onclick="downloadHtml()">📥 Download HTML</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: One-Code Plugin Manager -->
+<div class="modal" id="pluginModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🧩 Add Any Tool (One-Code)</h3><button class="btn" onclick="closeModal('pluginModal')">✕</button></div>
+    <div class="field"><input id="tmToolName" type="text" placeholder="Tool ka naam"></div>
+    <div class="field"><textarea id="tmToolCode" rows="6" placeholder="HTML + CSS + JS code paste karo..." style="font-family:monospace;color:#38bdf8;"></textarea></div>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn btn-green" style="flex:1;padding:10px;" onclick="tmSaveTool()">💾 Save & Run</button>
+      <button class="btn" style="padding:10px;" onclick="tmClearForm()">Clear</button>
+    </div>
+    <div id="tmToolList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const PX_PER_SEC = 55, LABEL_W = 58;
+const BLANK_IMG = new Image();
+BLANK_IMG.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+let clips = [], selectedId = null, currentTime = 0, totalDuration = 10, isPlaying = false;
+let lastFrameTime = 0, fpsFrames = 0, fpsLast = performance.now();
+let draggingClip = null, dragOffX = 0, dragOffY = 0, stageVfx = 'none';
+const particles = Array.from({length:35}, () => ({x:Math.random(), y:Math.random(), s:Math.random()*6+3, v:Math.random()*0.008+0.003}));
+
+// Safe rounded rectangle helper (works on 100% of Android browsers)
+function drawRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// Scenes, Full-Body Characters, Objects
+const SCENES = [
+  {id:'green',name:'🟩 Green Screen',ic:'🟩',sky:'#00B140'},
+  {id:'field',name:'🌾 Village Field',ic:'🌾',sky:'#38bdf8',ground:'#22c55e',sun:'#fde047'},
+  {id:'field_ev',name:'🌅 Sunset Field',ic:'🌅',sky:'#fb923c',ground:'#15803d',sun:'#ef4444'},
+  {id:'house',name:'🏡 Village House',ic:'🏡',sky:'#60a5fa',ground:'#4ade80',house:'#f59e0b'},
+  {id:'house_nt',name:'🏚️ Haunted House',ic:'🏚️',sky:'#0f172a',ground:'#1e293b',house:'#334155',night:true},
+  {id:'bedroom',name:'🛏️ Bedroom',ic:'🛏️',wall:'#fef3c7',floor:'#92400e'},
+  {id:'room_bl',name:'🛋️ Living Room',ic:'🛋️',wall:'#dbeafe',floor:'#78350f'},
+  {id:'school',name:'🏫 Classroom',ic:'🏫',wall:'#fde68a',floor:'#b45309'},
+  {id:'hospital',name:'🏥 Hospital Room',ic:'🏥',wall:'#ecfeff',floor:'#cbd5e1'},
+  {id:'forest',name:'🌲 Deep Forest',ic:'🌲',sky:'#0ea5e9',ground:'#166534'},
+  {id:'forest_n',name:'🦉 Night Forest',ic:'🦉',sky:'#020617',ground:'#052e16',night:true},
+  {id:'city',name:'🏙️ City Street',ic:'🏙️',sky:'#38bdf8',ground:'#475569'},
+  {id:'city_nt',name:'🌃 Night City',ic:'🌃',sky:'#090d16',ground:'#1e293b',night:true},
+  {id:'beach',name:'🏖️ Sunny Beach',ic:'🏖️',sky:'#38bdf8',ground:'#fde047'},
+  {id:'desert',name:'🏜️ Desert',ic:'🏜️',sky:'#fdba74',ground:'#d97706'},
+  {id:'snow',name:'❄️ Snow Hills',ic:'❄️',sky:'#bae6fd',ground:'#f8fafc'},
+  {id:'park',name:'🌳 City Park',ic:'🌳',sky:'#7dd3fc',ground:'#22c55e'},
+  {id:'stage',name:'🎭 Comedy Stage',ic:'🎭',wall:'#7f1d1d',floor:'#451a03'}
+];
+
+const CHARS = [
+  {name:'Boy',ic:'👦',skin:'#f5c29b',shirt:'#2563eb',pant:'#1e293b',hair:'boy',face:'happy'},
+  {name:'Girl',ic:'👧',skin:'#f5c29b',shirt:'#ec4899',pant:'#701a75',hair:'girl',face:'happy'},
+  {name:'Police',ic:'👮',skin:'#e8b088',shirt:'#b45309',pant:'#78350f',hair:'cap',face:'angry'},
+  {name:'Doctor',ic:'👨‍⚕️',skin:'#f5c29b',shirt:'#f8fafc',pant:'#0f172a',hair:'boy',face:'happy'},
+  {name:'Teacher',ic:'👨‍🏫',skin:'#f1b890',shirt:'#059669',pant:'#1e293b',hair:'boy',face:'talk'},
+  {name:'King',ic:'👑',skin:'#f5c29b',shirt:'#dc2626',pant:'#facc15',hair:'crown',face:'happy'},
+  {name:'Hero',ic:'🦸',skin:'#f5c29b',shirt:'#1d4ed8',pant:'#dc2626',hair:'boy',face:'shock'},
+  {name:'Dada Ji',ic:'👴',skin:'#e8b088',shirt:'#f8fafc',pant:'#cbd5e1',hair:'bald',face:'happy'},
+  {name:'Villain',ic:'🦹',skin:'#d6a078',shirt:'#18181b',pant:'#450a0a',hair:'boy',face:'angry'},
+  {name:'Army',ic:'💂',skin:'#e8b088',shirt:'#166534',pant:'#14532d',hair:'cap',face:'angry'},
+  {name:'Chef',ic:'👨‍🍳',skin:'#f5c29b',shirt:'#ffffff',pant:'#334155',hair:'cap',face:'happy'},
+  {name:'Ghost',ic:'👻',skin:'#f8fafc',shirt:'#e2e8f0',pant:'#cbd5e1',hair:'bald',face:'shock'}
+];
+
+const OBJECTS = [
+  ['🚗','Car'],['🏍️','Bike'],['🚲','Cycle'],['✈️','Plane'],['📱','Phone'],['💻','Laptop'],
+  ['📷','Camera'],['🎤','Mic'],['🛋️','Sofa'],['🛏️','Bed'],['🪑','Chair'],['📺','TV'],
+  ['🌳','Tree'],['🏠','House'],['🏫','School'],['⚽','Ball'],['🏏','Bat'],['🍕','Pizza'],
+  ['🍔','Burger'],['💰','Money'],['💎','Diamond'],['🔥','Fire'],['💥','Boom'],['⚡','Zap'],
+  ['❤️','Heart'],['⭐','Star'],['☁️','Cloud'],['🦁','Lion'],['🐶','Dog'],['🐼','Panda']
+];
+
+// Site Settings
+let siteConfig = JSON.parse(localStorage.getItem('tm_site_cfg') || '{"name":"🎬 ToonMaker AI","watermark":"","accent":"#7c3aed","css":""}');
+function applySiteSettings() {
+  document.getElementById('siteTitleText').textContent = siteConfig.name;
+  document.getElementById('setSiteName').value = siteConfig.name;
+  document.getElementById('setWatermark').value = siteConfig.watermark;
+  document.getElementById('setAccent').value = siteConfig.accent;
+  document.getElementById('setCss').value = siteConfig.css;
+  document.documentElement.style.setProperty('--accent', siteConfig.accent);
+  document.getElementById('customSiteCss').textContent = siteConfig.css;
+}
+function saveSiteSettings() {
+  siteConfig = {
+    name: document.getElementById('setSiteName').value || '🎬 ToonMaker AI',
+    watermark: document.getElementById('setWatermark').value,
+    accent: document.getElementById('setAccent').value,
+    css: document.getElementById('setCss').value
+  };
+  localStorage.setItem('tm_site_cfg', JSON.stringify(siteConfig));
+  applySiteSettings(); closeModal('siteModal'); renderFrame();
+}
+
+// Templates
+function loadTemplate(type) {
+  selectedId = null; currentTime = 0; isPlaying = false;
+  document.getElementById('playBtn').textContent = '▶️ Play';
+  if (type === 'green') clips = [{id:'bg1',track:'bg',start:0,dur:10,sceneId:'green',color:'#00B140',text:'🟩 Green Screen'}];
+  else if (type === 'dark') clips = [{id:'bg1',track:'bg',start:0,dur:10,color:'#0f172a',text:'⬛ Dark BG'}];
+  else {
+    clips = [
+      {id:'bg1',track:'bg',start:0,dur:10,sceneId:'city_nt',text:'🌃 Night City'},
+      {id:'c1',track:'char',start:0,dur:10,text:'👦 Boy',img:BLANK_IMG,x:360,y:820,size:145,rig:{...CHARS[0],action:'talk',lArm:25,rArm:-25,lLeg:10,rLeg:-10,flip:1}},
+      {id:'t1',track:'text',start:0.3,dur:4.5,text:'Kya Aap Jaante Ho? 🤯',x:360,y:320,size:54,color:'#facc15',anim:'pulse'},
+      {id:'t2',track:'text',start:5.0,dur:4.8,text:'60 FPS Pro Cartoon Studio! 🔥',x:360,y:320,size:54,color:'#38bdf8',anim:'bounce'}
+    ];
+  }
+  updateUI();
+}
+
+function changeRatio(r) {
+  if (r==='9:16') { canvas.width=720; canvas.height=1280; }
+  else if (r==='16:9') { canvas.width=1280; canvas.height=720; }
+  else { canvas.width=1080; canvas.height=1080; }
+  renderFrame();
+}
+
+// Presets UI
+function ccSwitchTab(t) {
+  document.getElementById('ccTabBg').classList.toggle('active', t==='bg');
+  document.getElementById('ccTabChar').classList.toggle('active', t==='char');
+  document.getElementById('ccTabObj').classList.toggle('active', t==='obj');
+  const g = document.getElementById('ccGrid');
+  if (t==='bg') g.innerHTML = SCENES.map(s=>`<div class="cc-card" onclick="ccSetBg('${s.id}','${s.name}')"><div class="ic">${s.ic}</div><div class="nm">${s.name.replace(/^.\s/,'')}</div></div>`).join('');
+  else if (t==='char') g.innerHTML = CHARS.map((c,i)=>`<div class="cc-card" onclick="ccAddChar(${i})"><div class="ic">${c.ic}</div><div class="nm">${c.name}</div></div>`).join('');
+  else g.innerHTML = OBJECTS.map(([ic,nm])=>`<div class="cc-card" onclick="ccAddObj('${ic}','${nm}')"><div class="ic">${ic}</div><div class="nm">${nm}</div></div>`).join('');
+}
+function ccSetBg(sceneId, name) {
+  const bg = clips.find(c=>c.track==='bg' && currentTime>=c.start && currentTime<=c.start+c.dur);
+  if (bg) { bg.sceneId = sceneId; bg.text = name; }
+  else clips.push({id:'bg'+Date.now(),track:'bg',start:currentTime,dur:5,sceneId,color:'#00B140',text:name});
+  closeModal('ccPresetModal'); updateUI();
+}
+function ccAddChar(idx) {
+  const p = CHARS[idx];
+  const count = clips.filter(c=>c.rig).length;
+  const offsetX = ((count % 3) - 1) * 140;
+  const c = {id:'rig'+Date.now(),track:'char',start:currentTime,dur:5,text:p.ic+' '+p.name,img:BLANK_IMG,x:canvas.width/2+offsetX,y:canvas.height*0.65,size:135,rig:{...p,action:'manual',lArm:25,rArm:-25,lLeg:10,rLeg:-10,flip:1}};
+  clips.push(c); selectedId = c.id; closeModal('ccPresetModal'); updateUI();
+}
+function ccAddObj(ic, nm) {
+  const c = {id:'obj'+Date.now(),track:'char',start:currentTime,dur:4,text:ic,x:canvas.width/2,y:canvas.height*0.5,size:120,color:'#fff',anim:'none'};
+  clips.push(c); selectedId = c.id; closeModal('ccPresetModal'); updateUI();
+}
+function addTextClip() {
+  const txt = prompt('Text likho:', 'Namaste Dosto! 🔥');
+  if (!txt) return;
+  const c = {id:'t'+Date.now(),track:'text',start:currentTime,dur:3.5,text:txt,x:canvas.width/2,y:canvas.height*0.28,size:54,color:'#ffffff',anim:'none'};
+  clips.push(c); selectedId = c.id; updateUI();
+}
+function handlePhotoUpload(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = {id:'i'+Date.now(),track:'char',start:currentTime,dur:5,text:'📷 Photo',img,x:canvas.width/2,y:canvas.height/2,size:320};
+    clips.push(c); selectedId = c.id; updateUI();
+  };
+  img.src = URL.createObjectURL(file); e.target.value = '';
+}
+
+// Inline Body-Part Controls
+const FACES = ['happy','talk','angry','sad','shock'];
+function tlRigSlide(part, val) { const c = getSel(); if (!c||!c.rig) return; c.rig.action='manual'; c.rig[part]=parseFloat(val); renderFrame(); }
+function tlRigSize(val) { const c = getSel(); if (!c) return; c.size=parseFloat(val); renderFrame(); }
+function tlRigAct(act) { const c = getSel(); if (!c||!c.rig) return; c.rig.action=act; renderFrame(); }
+function tlRigFace() { const c = getSel(); if (!c||!c.rig) return; c.rig.face = FACES[(FACES.indexOf(c.rig.face)+1)%FACES.length]; renderFrame(); }
+function tlRigFlip() { const c = getSel(); if (!c||!c.rig) return; c.rig.flip = (c.rig.flip||1)*-1; renderFrame(); }
+function tlRigColor(part, val) { const c = getSel(); if (!c||!c.rig) return; c.rig[part] = val; renderFrame(); }
+
+// Split / Trim / Copy / Delete / Edit
+function getSel() { return clips.find(c=>c.id===selectedId); }
+function splitSelected() {
+  const c = getSel(); if (!c) return;
+  if (currentTime <= c.start+0.2 || currentTime >= c.start+c.dur-0.2) return alert('Yellow line ko clip ke beech mein lao, phir Split dabao!');
+  const d1 = +(currentTime - c.start).toFixed(2), d2 = +(c.dur - d1).toFixed(2);
+  c.dur = d1;
+  const copy = JSON.parse(JSON.stringify(c));
+  if (c.img) copy.img = c.img;
+  copy.id = 's'+Date.now(); copy.start = +currentTime.toFixed(2); copy.dur = d2;
+  clips.push(copy); selectedId = copy.id; updateUI();
+}
+function duplicateSelected() {
+  const c = getSel(); if (!c) return;
+  const copy = JSON.parse(JSON.stringify(c));
+  if (c.img) copy.img = c.img;
+  copy.id = 'd'+Date.now(); copy.start = +(c.start + c.dur).toFixed(2);
+  clips.push(copy); selectedId = copy.id; updateUI();
+}
+function deleteSelected() { if (!selectedId) return; clips = clips.filter(c=>c.id!==selectedId); selectedId = null; updateUI(); }
+function openTrimModal() {
+  const c = getSel(); if (!c) return;
+  document.getElementById('trimStart').value = c.start; document.getElementById('trimDur').value = c.dur;
+  document.getElementById('trimStartVal').textContent = c.start.toFixed(1); document.getElementById('trimDurVal').textContent = c.dur.toFixed(1);
+  openModal('trimModal');
+}
+function updateTrimLive() {
+  const c = getSel(); if (!c) return;
+  c.start = parseFloat(document.getElementById('trimStart').value); c.dur = parseFloat(document.getElementById('trimDur').value);
+  document.getElementById('trimStartVal').textContent = c.start.toFixed(1); document.getElementById('trimDurVal').textContent = c.dur.toFixed(1);
+  updateUI();
+}
+function openEditClip() {
+  const c = getSel(); if (!c) return;
+  document.getElementById('editText').value = c.text||''; document.getElementById('editColor').value = c.color||'#ffffff'; document.getElementById('editSize').value = c.size||64;
+  openModal('editModal');
+}
+function saveEditClip() {
+  const c = getSel(); if (!c) return;
+  c.text = document.getElementById('editText').value; c.color = document.getElementById('editColor').value; c.size = parseInt(document.getElementById('editSize').value);
+  closeModal('editModal'); updateUI();
+}
+
+// VFX & AI Auto-Scene
+function setClipAnim(a) { const c = getSel(); if (!c) return alert('Pehle timeline par clip select karo!'); c.anim = a; closeModal('proVfxModal'); renderFrame(); }
+function setStageVfx(v) { stageVfx = v; closeModal('proVfxModal'); renderFrame(); }
+function generateAiScenes() {
+  const topic = document.getElementById('aiTopicInput').value.trim() || 'Ajeeb Rahasya';
+  const sceneId = document.getElementById('aiStyleSel').value;
+  clips = [
+    {id:'abg',track:'bg',start:0,dur:12,sceneId,text:sceneId.toUpperCase()},
+    {id:'ac1',track:'char',start:0,dur:12,text:'👦 Boy',img:BLANK_IMG,x:canvas.width/2,y:canvas.height*0.66,size:140,rig:{...CHARS[0],action:'talk',lArm:25,rArm:-25,lLeg:10,rLeg:-10,flip:1}},
+    {id:'at1',track:'text',start:0,dur:4,text:topic+' ke baare mein jaante ho? 🤯',x:canvas.width/2,y:canvas.height*0.24,size:52,color:'#facc15',anim:'pulse'},
+    {id:'at2',track:'text',start:4,dur:4,text:'Iska sach sunkar aap chaunk jaoge!',x:canvas.width/2,y:canvas.height*0.24,size:52,color:'#38bdf8',anim:'none'},
+    {id:'at3',track:'text',start:8,dur:4,text:'Aise hi videos ke liye Subscribe karo! 🔥',x:canvas.width/2,y:canvas.height*0.24,size:52,color:'#4ade80',anim:'bounce'}
+  ];
+  currentTime = 0; selectedId = null; closeModal('proAiModal'); updateUI();
+}
+
+// CapCut Multi-Layer Timeline Render
+function updateUI() {
+  totalDuration = Math.max(10, ...clips.map(c=>c.start+c.dur));
+  document.getElementById('totTime').textContent = totalDuration.toFixed(1);
+  document.getElementById('curTime').textContent = currentTime.toFixed(1);
+  document.getElementById('clipBar').classList.toggle('active', !!selectedId);
+  document.getElementById('playhead').style.left = (LABEL_W + currentTime*PX_PER_SEC) + 'px';
+
+  const wrap = document.getElementById('timelineWrap');
+  const ph = document.getElementById('playhead');
+  wrap.innerHTML = ''; wrap.appendChild(ph);
+
+  function addRow(label, list, cls) {
+    const row = document.createElement('div'); row.className = 'cc-track';
+    row.innerHTML = `<div class="cc-lbl">${label}</div>`;
+    list.forEach(c => {
+      const div = document.createElement('div');
+      div.className = `clip ${cls}` + (c.id===selectedId ? ' selected' : '');
+      div.style.left = (LABEL_W + c.start*PX_PER_SEC) + 'px';
+      div.style.width = Math.max(30, c.dur*PX_PER_SEC) + 'px';
+      div.textContent = c.text;
+      div.onclick = e => { e.stopPropagation(); selectedId = c.id; updateUI(); };
+      row.appendChild(div);
+    });
+    wrap.appendChild(row);
+  }
+
+  addRow('BG', clips.filter(c=>c.track==='bg'), 'clip-bg');
+  clips.filter(c=>c.track!=='bg').forEach((c,i) => {
+    addRow(c.rig ? 'CHAR '+(i+1) : (c.track==='text'?'TEXT':'OBJ'), [c], c.track==='text'?'clip-text':'clip-char');
+  });
+
+  const sel = getSel();
+  const tlBar = document.getElementById('tlBodyBar');
+  tlBar.classList.toggle('show', !!(sel && sel.rig));
+  if (sel && sel.rig) {
+    document.getElementById('tlLArm').value = sel.rig.lArm;
+    document.getElementById('tlRArm').value = sel.rig.rArm;
+    document.getElementById('tlLLeg').value = sel.rig.lLeg;
+    document.getElementById('tlRLeg').value = sel.rig.rLeg;
+    document.getElementById('tlSize').value = sel.size || 135;
+    document.getElementById('tlShirt').value = sel.rig.shirt || '#2563eb';
+    document.getElementById('tlPant').value = sel.rig.pant || '#1e293b';
+  }
+  renderFrame();
+}
+
+function timelineClick(e) {
+  const rect = document.getElementById('timelineWrap').getBoundingClientRect();
+  const x = e.clientX - rect.left + document.getElementById('timelineWrap').scrollLeft - LABEL_W;
+  if (x >= 0) seekTo(Math.min(totalDuration, Math.max(0, x / PX_PER_SEC)));
+}
+function seekTo(t) { currentTime = t; updateUI(); }
+
+// Touch Drag on Stage
+canvas.addEventListener('pointerdown', e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left)*(canvas.width/r.width), y = (e.clientY - r.top)*(canvas.height/r.height);
+  const active = clips.filter(c=>c.track!=='bg' && currentTime>=c.start && currentTime<=c.start+c.dur).reverse();
+  for (const c of active) {
+    if (Math.hypot(x-c.x, y-c.y) < (c.size||110)) { selectedId=c.id; draggingClip=c; dragOffX=x-c.x; dragOffY=y-c.y; updateUI(); break; }
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!draggingClip) return;
+  const r = canvas.getBoundingClientRect();
+  draggingClip.x = (e.clientX - r.left)*(canvas.width/r.width) - dragOffX;
+  draggingClip.y = (e.clientY - r.top)*(canvas.height/r.height) - dragOffY;
+  renderFrame();
+});
+window.addEventListener('pointerup', () => draggingClip = null);
+
+// Draw 2D Cartoon Scene Backgrounds
+function drawSceneBg(ctx, sceneId, w, h) {
+  const s = SCENES.find(x=>x.id===sceneId);
+  if (!s || sceneId==='green') { ctx.fillStyle='#00B140'; ctx.fillRect(0,0,w,h); return; }
+  if (['bedroom','room_bl','school','hospital','stage'].includes(sceneId)) {
+    ctx.fillStyle=s.wall; ctx.fillRect(0,0,w,h*0.72); ctx.fillStyle=s.floor; ctx.fillRect(0,h*0.72,w,h*0.28);
+    ctx.fillStyle='#7dd3fc'; ctx.fillRect(w*0.12,h*0.15,w*0.26,h*0.2); ctx.strokeStyle='#78350f'; ctx.lineWidth=8; ctx.strokeRect(w*0.12,h*0.15,w*0.26,h*0.2);
+    if (sceneId==='school') { ctx.fillStyle='#14532d'; ctx.fillRect(w*0.42,h*0.14,w*0.48,h*0.24); ctx.strokeRect(w*0.42,h*0.14,w*0.48,h*0.24); }
+    else if (sceneId==='bedroom') { ctx.fillStyle='#3b82f6'; ctx.fillRect(w*0.45,h*0.58,w*0.45,h*0.16); ctx.fillStyle='#fff'; ctx.fillRect(w*0.76,h*0.54,w*0.12,h*0.06); }
+    else if (sceneId==='room_bl') { ctx.fillStyle='#dc2626'; ctx.fillRect(w*0.42,h*0.56,w*0.48,h*0.18); }
+    else if (sceneId==='hospital') { ctx.fillStyle='#ef4444'; ctx.fillRect(w*0.64,h*0.16,w*0.06,h*0.16); ctx.fillRect(w*0.57,h*0.21,w*0.2,h*0.06); }
+    return;
+  }
+  ctx.fillStyle=s.sky; ctx.fillRect(0,0,w,h*0.65); ctx.fillStyle=s.ground; ctx.fillRect(0,h*0.65,w,h*0.35);
+  ctx.fillStyle=s.night?'#fef08a':(s.sun||'#fde047'); ctx.beginPath(); ctx.arc(w*0.8,h*0.16,w*0.08,0,Math.PI*2); ctx.fill();
+  if (s.night) { ctx.fillStyle='#fff'; for(let i=0;i<20;i++) ctx.fillRect((i*97)%w,(i*53)%(h*0.5),4,4); }
+  else { ctx.fillStyle='rgba(255,255,255,0.85)'; [0.2,0.55].forEach(cx=>{ctx.beginPath();ctx.arc(w*cx,h*0.18,32,0,Math.PI*2);ctx.arc(w*cx+28,h*0.16,38,0,Math.PI*2);ctx.arc(w*cx+58,h*0.18,30,0,Math.PI*2);ctx.fill();}); }
+  if (['field','field_ev','house','park','snow'].includes(sceneId)) { ctx.fillStyle=sceneId==='snow'?'#e2e8f0':'#16a34a'; ctx.beginPath(); ctx.arc(w*0.25,h*0.65,w*0.35,Math.PI,0); ctx.arc(w*0.75,h*0.65,w*0.4,Math.PI,0); ctx.fill(); }
+  if (sceneId==='house'||sceneId==='house_nt') { ctx.fillStyle=s.house; ctx.fillRect(w*0.25,h*0.44,w*0.5,h*0.24); ctx.fillStyle=s.night?'#1e1b4b':'#b91c1c'; ctx.beginPath(); ctx.moveTo(w*0.2,h*0.44); ctx.lineTo(w*0.5,h*0.28); ctx.lineTo(w*0.8,h*0.44); ctx.fill(); ctx.fillStyle='#78350f'; ctx.fillRect(w*0.44,h*0.54,w*0.12,h*0.14); }
+  if (sceneId==='city'||sceneId==='city_nt') { for(let i=0;i<5;i++){const bh=h*(0.22+(i%3)*0.08);ctx.fillStyle=s.night?'#1e293b':'#64748b';ctx.fillRect(i*(w/5),h*0.65-bh,w/5-6,bh);if(s.night){ctx.fillStyle='#fde047';for(let wy=15;wy<bh-20;wy+=28)ctx.fillRect(i*(w/5)+14,h*0.65-bh+wy,16,14);}} }
+  if (sceneId==='forest'||sceneId==='forest_n'||sceneId==='park') { [0.12,0.35,0.65,0.88].forEach(tx=>{ctx.fillStyle='#78350f';ctx.fillRect(w*tx-10,h*0.52,20,h*0.16);ctx.fillStyle=s.night?'#064e3b':'#15803d';ctx.beginPath();ctx.arc(w*tx,h*0.46,52,0,Math.PI*2);ctx.fill();}); }
+  if (sceneId==='beach') { ctx.fillStyle='#0284c7'; ctx.fillRect(0,h*0.55,w,h*0.14); }
+}
+
+// Draw Full-Body Character (100% compatible across all mobile browsers)
+function drawLimb(ctx,x,y,len,thick,deg,col,endCol) {
+  ctx.save(); ctx.translate(x,y); ctx.rotate(deg*Math.PI/180);
+  ctx.strokeStyle='#111'; ctx.lineWidth=thick+4; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,len); ctx.stroke();
+  ctx.strokeStyle=col; ctx.lineWidth=thick; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,len); ctx.stroke();
+  ctx.fillStyle=endCol; ctx.beginPath(); ctx.arc(0,len,thick*0.65,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.stroke(); ctx.restore();
+}
+function drawRig(ctx, c) {
+  const r=c.rig, s=(c.size||135)/100, t=currentTime*7;
+  let lArm=r.lArm, rArm=r.rArm, lLeg=r.lLeg, rLeg=r.rLeg, bobY=0;
+  if (r.action==='walk') { lLeg=Math.sin(t)*35; rLeg=-Math.sin(t)*35; lArm=-Math.sin(t)*35; rArm=Math.sin(t)*35; bobY=Math.abs(Math.cos(t))*-10; }
+  else if (r.action==='wave') { rArm=-140+Math.sin(t*1.5)*25; lArm=20; }
+  else if (r.action==='dance') { lArm=-120+Math.sin(t*2)*40; rArm=120-Math.sin(t*2)*40; lLeg=Math.sin(t)*20; rLeg=-Math.sin(t)*20; bobY=Math.sin(t*2)*14; }
+  else if (r.action==='talk') { lArm=25+Math.sin(t*0.8)*15; rArm=-35-Math.cos(t*0.8)*18; }
+  ctx.save(); ctx.translate(c.x, c.y+bobY); ctx.scale(s*(r.flip||1), s);
+  // Legs
+  drawLimb(ctx,-18,42,74,18,lLeg,r.pant,'#111827');
+  drawLimb(ctx, 18,42,74,18,rLeg,r.pant,'#111827');
+  // Arms
+  drawLimb(ctx,-34,-22,64,15,lArm,r.shirt,r.skin);
+  drawLimb(ctx, 34,-22,64,15,rArm,r.shirt,r.skin);
+  // Torso (safe rounded rect)
+  ctx.fillStyle=r.shirt; ctx.strokeStyle='#111'; ctx.lineWidth=3;
+  drawRoundRect(ctx,-34,-32,68,82,18); ctx.fill(); ctx.stroke();
+  // Head
+  ctx.fillStyle=r.skin; ctx.beginPath(); ctx.arc(0,-72,40,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  // Hair / Cap / Crown
+  if (r.hair==='boy') { ctx.fillStyle='#1f2937'; ctx.beginPath(); ctx.arc(0,-80,41,Math.PI,Math.PI*2); ctx.fill(); }
+  else if (r.hair==='girl') { ctx.fillStyle='#1f2937'; ctx.beginPath(); ctx.arc(0,-78,43,Math.PI*0.85,Math.PI*2.15); ctx.fill(); ctx.beginPath(); ctx.arc(-40,-64,14,0,Math.PI*2); ctx.arc(40,-64,14,0,Math.PI*2); ctx.fill(); }
+  else if (r.hair==='cap') { ctx.fillStyle='#78350f'; ctx.beginPath(); ctx.arc(0,-85,40,Math.PI,Math.PI*2); ctx.fill(); ctx.fillRect(-45,-88,90,10); }
+  else if (r.hair==='crown') { ctx.fillStyle='#facc15'; ctx.beginPath(); ctx.moveTo(-30,-105); ctx.lineTo(-20,-130); ctx.lineTo(0,-112); ctx.lineTo(20,-130); ctx.lineTo(30,-105); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // Eyes
+  ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(-14,-75,5,0,Math.PI*2); ctx.arc(14,-75,5,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-12,-77,1.8,0,Math.PI*2); ctx.arc(16,-77,1.8,0,Math.PI*2); ctx.fill();
+  // Mouth
+  ctx.strokeStyle='#111'; ctx.lineWidth=3;
+  if (r.action==='talk'||r.face==='talk') { ctx.fillStyle='#991b1b'; ctx.beginPath(); ctx.ellipse(0,-54,11,Math.abs(Math.sin(t*2))*9+3,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+  else if (r.face==='angry') { ctx.beginPath(); ctx.moveTo(-22,-86); ctx.lineTo(-8,-80); ctx.moveTo(22,-86); ctx.lineTo(8,-80); ctx.moveTo(-10,-54); ctx.lineTo(10,-54); ctx.stroke(); }
+  else if (r.face==='shock') { ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(0,-54,8,0,Math.PI*2); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(0,-58,12,0.15*Math.PI,0.85*Math.PI); ctx.stroke(); }
+  ctx.restore();
+}
+
+// Auto-Wrap Text
+function drawWrappedText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' '); let line='', lines=[];
+  for (let n=0;n<words.length;n++) {
+    const test = line + words[n] + ' ';
+    if (ctx.measureText(test).width > maxW && n>0) { lines.push(line.trim()); line = words[n]+' '; } else line = test;
+  }
+  lines.push(line.trim());
+  const sy = y - ((lines.length-1)*lh)/2;
+  lines.forEach((l,i)=>{ ctx.strokeStyle='rgba(0,0,0,0.85)'; ctx.lineWidth=8; ctx.lineJoin='round'; ctx.strokeText(l,x,sy+i*lh); ctx.fillText(l,x,sy+i*lh); });
+}
+
+// 60 FPS Master Render Loop
+function renderFrame() {
+  const bg = clips.find(c=>c.track==='bg' && currentTime>=c.start && currentTime<=c.start+c.dur);
+  if (bg && bg.sceneId) drawSceneBg(ctx, bg.sceneId, canvas.width, canvas.height);
+  else { ctx.fillStyle = bg ? bg.color : '#00B140'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+
+  if (stageVfx !== 'none') {
+    ctx.save();
+    particles.forEach(p=>{
+      if (isPlaying) p.y = (p.y + p.v) % 1;
+      const px = p.x*canvas.width, py = p.y*canvas.height;
+      if (stageVfx==='rain') { ctx.strokeStyle='rgba(180,220,255,0.6)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px-4,py+24); ctx.stroke(); }
+      else if (stageVfx==='snow') { ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(px,py,p.s,0,Math.PI*2); ctx.fill(); }
+      else if (stageVfx==='bokeh') { ctx.fillStyle='rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.arc(px,py,p.s*5,0,Math.PI*2); ctx.fill(); }
+      else if (stageVfx==='stars') { ctx.fillStyle='#fde047'; ctx.font=(p.s*3)+'px sans-serif'; ctx.fillText('✦',px,py); }
+    });
+    ctx.restore();
+  }
+
+  clips.filter(c=>c.track!=='bg' && currentTime>=c.start && currentTime<=c.start+c.dur).forEach(c=>{
+    if (c.rig) { drawRig(ctx, c); return; }
+    ctx.save();
+    let ox=0, oy=0, sc=1, t=currentTime*5;
+    if (c.anim==='bounce') oy=-Math.abs(Math.sin(t))*28;
+    if (c.anim==='float') oy=Math.sin(t*0.6)*18;
+    if (c.anim==='pulse') sc=1+Math.sin(t)*0.08;
+    if (c.anim==='shake') ox=Math.sin(t*4)*10;
+    ctx.translate(c.x+ox, c.y+oy); ctx.scale(sc, sc);
+    if (c.img && c.img !== BLANK_IMG) { const w=c.size||300, h=(c.img.height/c.img.width)*w; ctx.drawImage(c.img,-w/2,-h/2,w,h); }
+    else { const sz=c.size||54; ctx.font=`bold ${sz}px system-ui,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=c.color||'#fff'; drawWrappedText(ctx,c.text,0,0,canvas.width-80,sz*1.25); }
+    ctx.restore();
+  });
+
+  if (siteConfig.watermark) { ctx.save(); ctx.font='bold 26px system-ui'; ctx.fillStyle='rgba(255,255,255,0.65)'; ctx.textAlign='right'; ctx.fillText(siteConfig.watermark,canvas.width-24,canvas.height-28); ctx.restore(); }
+}
+
+function togglePlay() { isPlaying=!isPlaying; document.getElementById('playBtn').textContent=isPlaying?'⏸️ Pause':'▶️ Play'; lastFrameTime=performance.now(); }
+function loop(now) {
+  requestAnimationFrame(loop); fpsFrames++;
+  if (now-fpsLast>=1000) { document.getElementById('fpsBadge').textContent=fpsFrames+' FPS'; fpsFrames=0; fpsLast=now; }
+  if (!isPlaying) return;
+  currentTime += (now-lastFrameTime)/1000; lastFrameTime=now;
+  if (currentTime>=totalDuration) { currentTime=0; isPlaying=false; document.getElementById('playBtn').textContent='▶️ Play'; }
+  document.getElementById('curTime').textContent=currentTime.toFixed(1);
+  document.getElementById('playhead').style.left=(LABEL_W+currentTime*PX_PER_SEC)+'px';
+  renderFrame();
+}
+
+// Export & Download
+function exportVideo() {
+  const rec = new MediaRecorder(canvas.captureStream(60), {mimeType:'video/webm'}); const chunks=[];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'})); a.download='toonmaker-60fps.webm'; a.click(); };
+  currentTime=0; isPlaying=true; lastFrameTime=performance.now(); rec.start();
+  setTimeout(()=>{ rec.stop(); isPlaying=false; document.getElementById('playBtn').textContent='▶️ Play'; }, totalDuration*1000);
+}
+function downloadHtml() { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'})); a.download='index.html'; a.click(); }
+
+// Web Audio SFX & BGM
+let audioCtx=null, bgmInterval=null;
+function getAC() { if (!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+function playSfx(type) {
+  const ac=getAC(), osc=ac.createOscillator(), g=ac.createGain(), now=ac.currentTime;
+  osc.connect(g); g.connect(ac.destination);
+  if (type==='pop') { osc.frequency.setValueAtTime(300,now); osc.frequency.exponentialRampToValueAtTime(800,now+0.1); g.gain.setValueAtTime(0.3,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.12); osc.start(now); osc.stop(now+0.12); }
+  else if (type==='ding') { osc.frequency.setValueAtTime(1046,now); g.gain.setValueAtTime(0.3,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.5); osc.start(now); osc.stop(now+0.5); }
+  else if (type==='boom') { osc.type='sawtooth'; osc.frequency.setValueAtTime(120,now); osc.frequency.exponentialRampToValueAtTime(30,now+0.4); g.gain.setValueAtTime(0.4,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.45); osc.start(now); osc.stop(now+0.45); }
+  else if (type==='laser') { osc.type='square'; osc.frequency.setValueAtTime(900,now); osc.frequency.exponentialRampToValueAtTime(150,now+0.2); g.gain.setValueAtTime(0.2,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.2); osc.start(now); osc.stop(now+0.2); }
+  else if (type==='suspense') { osc.type='triangle'; osc.frequency.setValueAtTime(90,now); osc.frequency.linearRampToValueAtTime(75,now+0.8); g.gain.setValueAtTime(0.35,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.85); osc.start(now); osc.stop(now+0.85); }
+  else { osc.frequency.setValueAtTime(200,now); osc.frequency.exponentialRampToValueAtTime(600,now+0.25); g.gain.setValueAtTime(0.2,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.25); osc.start(now); osc.stop(now+0.25); }
+}
+function toggleBgm() {
+  const btn=document.getElementById('bgmToggleBtn');
+  if (bgmInterval) { clearInterval(bgmInterval); bgmInterval=null; btn.textContent='🎵 Start Fact-Reels BGM'; btn.className='btn btn-green'; return; }
+  const notes=[220,261.6,329.6,293.6]; let i=0;
+  bgmInterval=setInterval(()=>{ const ac=getAC(),o=ac.createOscillator(),g=ac.createGain(); o.type='triangle'; o.frequency.value=notes[i++%notes.length]; g.gain.setValueAtTime(0.08,ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.4); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+0.4); },450);
+  btn.textContent='⏹️ Stop BGM'; btn.className='btn btn-red';
+}
+
+// Hindi TTS
+let ttsVoices=[];
+function loadTTSVoices() {
+  ttsVoices=speechSynthesis.getVoices(); const sel=document.getElementById('ttsVoice'); if(!sel||!ttsVoices.length) return;
+  sel.innerHTML=''; ttsVoices.forEach((v,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=v.name+' ('+v.lang+')'; if(v.lang.includes('hi-IN')) o.selected=true; sel.appendChild(o); });
+}
+speechSynthesis.onvoiceschanged=loadTTSVoices; loadTTSVoices();
+function ttsSpeak() {
+  const txt=document.getElementById('ttsInput').value.trim(); if(!txt) return alert('Text likho!');
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const idx=document.getElementById('ttsVoice').value;
+  if(ttsVoices[idx]) u.voice=ttsVoices[idx]; u.lang=u.voice?u.voice.lang:'hi-IN'; u.rate=parseFloat(document.getElementById('ttsRate').value); u.pitch=parseFloat(document.getElementById('ttsPitch').value); speechSynthesis.speak(u);
+}
+function ttsStop() { speechSynthesis.cancel(); }
+
+// Modals & Permanent Plugin Manager
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+const TM_KEY='toonmaker_custom_tools_v1'; let tmEditId=null;
+function tmGetTools() { try{return JSON.parse(localStorage.getItem(TM_KEY)||'[]');}catch(e){return [];} }
+function tmSetTools(l) { localStorage.setItem(TM_KEY,JSON.stringify(l)); }
+function tmExecuteTool(tool) {
+  const old=document.getElementById('tm-plugin-'+tool.id); if(old) old.remove(); if(!tool.enabled) return;
+  const w=document.createElement('div'); w.id='tm-plugin-'+tool.id; w.innerHTML=tool.code;
+  w.querySelectorAll('script').forEach(s=>{ const ns=document.createElement('script'); Array.from(s.attributes).forEach(a=>ns.setAttribute(a.name,a.value)); ns.textContent=s.textContent; s.parentNode.replaceChild(ns,s); });
+  document.body.appendChild(w);
+}
+function tmClearForm() { tmEditId=null; document.getElementById('tmToolName').value=''; document.getElementById('tmToolCode').value=''; }
+function tmSaveTool() {
+  const name=document.getElementById('tmToolName').value.trim(), code=document.getElementById('tmToolCode').value.trim();
+  if(!name||!code) return alert('Naam aur code dono daalo!');
+  const l=tmGetTools();
+  if(tmEditId){ const i=l.findIndex(t=>t.id===tmEditId); if(i>-1){l[i].name=name;l[i].code=code;l[i].enabled=true;} } else l.push({id:Date.now().toString(),name,code,enabled:true});
+  tmSetTools(l); location.reload();
+}
+function tmToggleTool(id) { const l=tmGetTools(), t=l.find(x=>x.id===id); if(t){t.enabled=!t.enabled; tmSetTools(l); location.reload();} }
+function tmEditTool(id) { const t=tmGetTools().find(x=>x.id===id); if(!t) return; tmEditId=t.id; document.getElementById('tmToolName').value=t.name; document.getElementById('tmToolCode').value=t.code; }
+function tmDeleteTool(id) { if(!confirm('Delete karna hai?')) return; tmSetTools(tmGetTools().filter(x=>x.id!==id)); location.reload(); }
+function tmRenderList() {
+  const box=document.getElementById('tmToolList'), l=tmGetTools();
+  box.innerHTML = l.length ? l.map(t=>`<div style="background:#1e293b;padding:8px 10px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="font-size:13px;font-weight:600;color:${t.enabled?'#fff':'#64748b'};">${t.name}</div><div style="display:flex;gap:4px;"><button class="btn" onclick="tmToggleTool('${t.id}')" style="background:${t.enabled?'#059669':'#475569'};padding:4px 7px;">${t.enabled?'ON':'OFF'}</button><button class="btn" onclick="tmEditTool('${t.id}')" style="background:#2563eb;padding:4px 7px;">Edit</button><button class="btn" onclick="tmDeleteTool('${t.id}')" style="background:#dc2626;padding:4px 7px;">Del</button></div></div>`).join('') : '<div style="font-size:12px;color:#64748b;">Abhi koi custom tool nahi hai.</div>';
+}
+
+// Init
+applySiteSettings();
+loadTemplate('green');
+tmGetTools().forEach(t=>{ if(t.enabled) tmExecuteTool(t); });
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
